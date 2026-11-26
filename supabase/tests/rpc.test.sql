@@ -152,10 +152,13 @@ select pg_temp.as_ip('10.0.2.1');
 select public.identify('zoe.teste@dougs.fr', '1990-01-01');
 select public.identify('bruce.wayne@dougs.fr', '1990-01-01');
 select public.identify('diana.prince@dougs.fr', '1990-01-01');
-select public.identify('inconnu@dougs.fr', '1990-01-01');
 select public.identify('zoe.teste@dougs.fr', '1990-02-01');
+select public.identify('inconnu' || g || '@dougs.fr', '1990-01-01') from generate_series(1, 25) g;
+select pg_temp.check((public.identify('bruce.wayne@dougs.fr', '2019-03-01') ->> 'ok')::boolean,
+  'après 29 échecs depuis une IP, elle n''est pas encore bloquée (seuil à 30)');
+select public.identify('inconnu.final@dougs.fr', '1990-01-01');
 select pg_temp.check((public.identify('bruce.wayne@dougs.fr', '2019-03-01') ->> 'error') = 'rate_limited',
-  'après 5 échecs depuis une IP (emails inconnus compris), cette IP est bloquée');
+  'après 30 échecs depuis une IP (emails inconnus compris), cette IP est bloquée');
 select pg_temp.as_ip('10.0.2.2');
 select pg_temp.check((public.identify('bruce.wayne@dougs.fr', '2019-03-01') ->> 'ok')::boolean,
   'une autre IP n''est pas bloquée');

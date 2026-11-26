@@ -36,7 +36,7 @@ scripts/screenshots.mjs             parcours Playwright mobile + captures
 Contrôles de `cast_vote`, dans l'ordre :
 1. `now() < 2026-11-27 00:00:00+01` (heure serveur) ;
 2. email `@dougs.fr` normalisé (minuscules, sans espaces, sans `+tag`) ;
-3. limite de 5 échecs par `voter_id` **et** 5 échecs par IP sur 15 minutes ;
+3. limite de 5 échecs par votant **et** 30 échecs par IP sur 15 minutes (tout le bureau partage une IP) ;
 4. `start_date` égale à celle de la base ;
 5. candidat ≠ votant ;
 6. pas déjà voté. La clé primaire `votes.voter_id` en est la garantie : un vote par personne, quel que soit le navigateur.
@@ -58,7 +58,7 @@ Seule la clé anon/publishable est dans le front. Le workflow refuse de publier 
 ## ⚠️ Limite connue : la date d'arrivée n'est pas un secret fort
 
 La date d'arrivée chez Dougs se devine (annonce d'arrivée sur Slack, ancienneté connue…). Un·e collègue pourrait donc voter **à la place** d'une autre personne qui n'a pas encore voté. Deux mitigations seulement :
-- le rate-limit : 5 essais par personne et par IP toutes les 15 min ;
+- le rate-limit : 5 essais par personne et 30 par IP toutes les 15 min ;
 - la trace en base : email saisi, IP et `device_token` de chaque vote, pour un audit a posteriori.
 
 **Option plus solide** : remplacer « date d'arrivée + email » par un **OTP email Supabase Auth** (`signInWithOtp`, code à 6 chiffres) restreint à `@dougs.fr`. Il faudrait alors :

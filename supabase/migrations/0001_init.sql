@@ -75,8 +75,9 @@ $$ select now() $$;
 -- Rate-limit : nombre d'échecs tolérés sur la fenêtre glissante.
 create or replace function private.max_failures_per_voter() returns int
 language sql immutable set search_path = '' as $$ select 5 $$;
+-- 30 par IP : tout le bureau sort par la même IP publique (Wi-Fi).
 create or replace function private.max_failures_per_ip() returns int
-language sql immutable set search_path = '' as $$ select 5 $$;
+language sql immutable set search_path = '' as $$ select 30 $$;
 create or replace function private.failure_window() returns interval
 language sql immutable set search_path = '' as $$ select interval '15 minutes' $$;
 
