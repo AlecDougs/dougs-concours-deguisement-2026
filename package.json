@@ -1,0 +1,16 @@
+{
+  "name": "dougs-concours-deguisement-2026",
+  "private": true,
+  "type": "module",
+  "description": "Site de vote du concours de déguisement Dougs 2026 (GitHub Pages + Supabase)",
+  "scripts": {
+    "import": "node scripts/import-employees.mjs",
+    "dev": "node scripts/dev-server.mjs",
+    "test:sql": "bash scripts/test-sql.sh",
+    "screenshots": "node scripts/screenshots.mjs"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "pg": "^8.13.1"
+  }
+}

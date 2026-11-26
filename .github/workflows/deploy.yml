@@ -1,0 +1,98 @@
+name: Déploiement
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  test-sql:
+    name: Tests SQL (Postgres jetable)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests RPC
+        env:
+          DATABASE_CONNECTION_STRING: postgresql://postgres:postgres@localhost:5432/postgres
+        run: bash scripts/test-sql.sh
+
+  migrate:
+    name: Migration PROD
+    needs: test-sql
+    runs-on: ubuntu-latest
+    environment: PROD
+    steps:
+      - uses: actions/checkout@v4
+      - name: Appliquer les migrations
+        env:
+          DB: ${{ secrets.DATABASE_CONNECTION_STRING || vars.DATABASE_CONNECTION_STRING }}
+        run: |
+          if [ -z "$DB" ]; then echo "::error::DATABASE_CONNECTION_STRING absente de l'environnement PROD"; exit 1; fi
+          echo "::add-mask::$DB"
+          for f in supabase/migrations/*.sql; do
+            echo "→ $f"
+            psql "$DB" -v ON_ERROR_STOP=1 -q -f "$f"
+          done
+
+  build:
+    name: Build (config.js + garde-fous)
+    needs: migrate
+    runs-on: ubuntu-latest
+    environment: PROD
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Refuser toute donnée RH dans site/
+        run: |
+          found=$(find site -iname '*employees*' -print)
+          if [ -n "$found" ]; then echo "::error::Fichier RH interdit dans site/ : $found"; exit 1; fi
+      - name: Générer config.js
+        env:
+          DB: ${{ secrets.DATABASE_CONNECTION_STRING || vars.DATABASE_CONNECTION_STRING }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+        run: |
+          [ -n "$DB" ] && echo "::add-mask::$DB"
+          node scripts/write-config.mjs site/assets/js/config.js
+      - name: Refuser toute clé secrète dans site/
+        run: |
+          if grep -rEl "service_role|sb_secret_" site; then echo "::error::Clé secrète détectée dans site/"; exit 1; fi
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    name: Publication GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

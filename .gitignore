@@ -1,0 +1,14 @@
+# Données RH : ne JAMAIS commiter ni servir
+employees.json
+*employees*.json
+
+# Config générée au déploiement
+site/assets/js/config.js
+
+node_modules/
+.env
+.env.*
+.DS_Store
+screenshots/
+test-results/
+playwright-report/

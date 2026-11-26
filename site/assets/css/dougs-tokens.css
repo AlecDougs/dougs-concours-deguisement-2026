@@ -1,0 +1,150 @@
+/*
+ * Design system Dougs (@dougs/ds) — tokens repris tels quels de
+ * dougs-compta/dougs-front : libs/assets/styles/abstracts/_variables.scss
+ * (couleurs, polices, grille 8pt, tailles de titres) et
+ * libs/design-system/src/lib/components/button/button.component.scss (bouton).
+ * Ne pas modifier les valeurs ici : l'habillage rétro est dans app.css.
+ */
+:root {
+  /* Couleurs */
+  --primary-100: #f1f7fc;
+  --primary-200: #dff2fb;
+  --primary: #11abec;
+  --primary-450: #0da1df;
+  --primary-500: #1093cb;
+  --primary-700: #013a51;
+  --primary-900: #012b3c;
+  --blue-gray: #7995b4;
+
+  --gray-100: #f9fbfc;
+  --gray-200: #f3f7fc;
+  --gray-300: #dfe8f2;
+  --gray-325: #a8bfd7;
+  --gray-350: #516a87;
+  --gray: #354a61;
+  --gray-700: #0b1c32;
+  --white: #fff;
+  --black: #000;
+
+  --green-100: #d5f6da;
+  --green-500: #50be6c;
+  --green-600: #3b9752;
+  --green-800: #1d5836;
+  --orange-100: #fcf0d9;
+  --orange-200: #f9dda9;
+  --orange-500: #eb9c2d;
+  --orange-800: #723913;
+  --red-100: #fae2e0;
+  --red-500: #dc4e41;
+  --red-600: #cc3224;
+  --red-800: #781a11;
+  --purple-100: #e3defd;
+  --purple-500: #8d60e6;
+  --purple-800: #481f98;
+  --buttercup-200: #f9f1a9;
+  --buttercup-500: #ebd52d;
+  --teal-500: #50beb3;
+  --raspberry-500: #ce4070;
+  --dahlia-500: #e660c5;
+  --cornflower-500: #5284e0;
+  --chartreuse-500: #a1c82d;
+  --turquoise: #a0e3dd;
+  --pink: #dd5ca2;
+
+  /* Sémantique */
+  --success: var(--green-500);
+  --error: var(--red-500);
+  --warning: var(--orange-500);
+
+  /* Typo */
+  --font-title: "Open Sans", system-ui, sans-serif;
+  --font-title-secondary: "Lexend", "Open Sans", system-ui, sans-serif;
+  --font-body: "Open Sans", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
+  --h1-size: 2rem;     /* 32 */
+  --h2-size: 1.625rem; /* 26 */
+  --h3-size: 1.375rem; /* 22 */
+  --h4-size: 1.125rem; /* 18 */
+  --h5-size: 1rem;     /* 16 */
+  --h6-size: 0.875rem; /* 14 */
+  --body-size: 1rem;   /* 16 = $size * 2 */
+
+  /* Grille 8pt ($spacers) */
+  --s-4: 4px;
+  --s-8: 8px;
+  --s-12: 12px;
+  --s-16: 16px;
+  --s-24: 24px;
+  --s-32: 32px;
+  --s-48: 48px;
+
+  /* Bouton DS */
+  --radius-button: 4px;
+  --radius-round: 60px;
+  --transition-base: 200ms cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+body {
+  font-family: var(--font-body);
+  font-size: var(--body-size);
+  color: var(--gray);
+}
+h1, h2, h3, h4, h5, h6 { color: var(--primary-700); font-family: var(--font-title); }
+.small { font-size: 0.875rem; }
+.tiny { font-size: 0.75rem; }
+.bold { font-weight: 600; }
+.color-gray-350 { color: var(--gray-350); }
+.color-error { color: var(--red-500); }
+.color-success { color: var(--green-500); }
+
+/* dougs-button : primary | secondary | ghost, size large, full-width, round */
+.dougs-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-8);
+  font: 600 0.875rem/17px var(--font-body);
+  text-align: center;
+  cursor: pointer;
+  padding: var(--s-8) var(--s-16);
+  border-radius: var(--radius-button);
+  border: 1px solid var(--primary);
+  background: var(--primary);
+  color: var(--white);
+  text-decoration: none;
+  transition: 100ms background-color ease, 100ms border-color ease;
+}
+.dougs-button:hover:not(:disabled) { background: var(--primary-450); border-color: var(--primary-450); }
+.dougs-button.secondary { background: var(--white); color: var(--primary-700); border-color: var(--gray-300); }
+.dougs-button.secondary:hover:not(:disabled) { background: var(--gray-200); }
+.dougs-button.ghost { background: transparent; color: var(--primary-500); border-color: transparent; }
+.dougs-button.large { padding: var(--s-16) var(--s-24); font-size: 0.875rem; }
+.dougs-button.full-width { width: 100%; }
+.dougs-button.round { border-radius: var(--radius-round); }
+.dougs-button:disabled { cursor: not-allowed; opacity: 0.55; }
+.dougs-button:focus-visible { outline: 3px solid var(--primary-700); outline-offset: 2px; }
+
+/* dougs-form-field */
+.form-field { display: flex; flex-direction: column; gap: var(--s-4); margin-bottom: var(--s-16); }
+.form-field label { font-size: 0.875rem; font-weight: 600; color: var(--primary-700); }
+.form-field input {
+  font: 400 1rem var(--font-body);
+  color: var(--gray-700);
+  min-height: 44px;
+  padding: var(--s-8) var(--s-12);
+  border: 1px solid var(--gray-300);
+  border-radius: var(--radius-button);
+  background: var(--white);
+}
+.form-field input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-200); }
+.form-field .hint { font-size: 0.75rem; color: var(--gray-350); }
+.form-field-error { font-size: 0.75rem; color: var(--red-500); }
+
+/* dougs-panel-info */
+.panel-info { border-radius: var(--radius-button); padding: var(--s-12) var(--s-16); font-size: 0.875rem; background: var(--primary-100); color: var(--primary-700); border: 1px solid var(--primary-200); }
+.panel-info.error { background: var(--red-100); color: var(--red-800); border-color: var(--red-500); }
+.panel-info.success { background: var(--green-100); color: var(--green-800); border-color: var(--green-500); }
+.panel-info.warning { background: var(--orange-100); color: var(--orange-800); border-color: var(--orange-500); }
+
+/* dougs-avatar */
+.avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; flex: none; background: var(--gray-300); display: inline-grid; place-items: center; font-weight: 600; color: var(--white); font-size: 0.875rem; overflow: hidden; }

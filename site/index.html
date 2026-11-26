@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#013a51">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Concours de déguisement Dougs 2026</title>
+  <meta name="description" content="Vote pour le meilleur déguisement Dougs 2026. Clôture le 26/11 à minuit.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎭</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;700&family=Open+Sans:wght@400;600;700&family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/dougs-tokens.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+  <!-- ===================== Desktop : Game Boy + QR ===================== -->
+  <div class="desktop-gate" aria-labelledby="gate-title">
+    <div class="gameboy">
+      <div class="gameboy-screen-frame">
+        <div class="gameboy-led" aria-hidden="true"></div>
+        <div class="gameboy-screen">
+          <div id="qr" class="qr" role="img" aria-label="QR code vers le site de vote"></div>
+        </div>
+        <p class="gameboy-brand" aria-hidden="true">DOUGS COLOR</p>
+      </div>
+      <h1 id="gate-title" class="gate-title">Ouvre ce lien sur ton téléphone 📱</h1>
+      <p class="gate-text">Le concours se vote sur mobile uniquement. Scanne le QR code avec l'appareil photo de ton téléphone.</p>
+      <p class="gate-url"><code id="gate-url"></code></p>
+      <div class="gameboy-controls" aria-hidden="true">
+        <div class="dpad"><span></span></div>
+        <div class="ab"><span>B</span><span>A</span></div>
+      </div>
+      <div class="gameboy-start" aria-hidden="true"><span>SELECT</span><span>START</span></div>
+    </div>
+  </div>
+
+  <!-- ===================== Application mobile ===================== -->
+  <div class="app" id="app">
+    <div class="marquee" aria-hidden="true">
+      <div class="marquee-track">
+        <span>★ Bienvenue sur le site officiel du Concours de déguisement Dougs 2026 ★ Meilleure résolution : 360×640 ★ Clôture du vote à minuit pile, comme Cendrillon ★ Un vote par personne, même avec 3 navigateurs ★ Ce site est optimisé pour le Nokia 3310 ★ Il est l'heure de voter, Jean-Pierre ★ Pas de spoiler : les résultats après ton vote ★</span>
+        <span>★ Bienvenue sur le site officiel du Concours de déguisement Dougs 2026 ★ Meilleure résolution : 360×640 ★ Clôture du vote à minuit pile, comme Cendrillon ★ Un vote par personne, même avec 3 navigateurs ★ Ce site est optimisé pour le Nokia 3310 ★ Il est l'heure de voter, Jean-Pierre ★ Pas de spoiler : les résultats après ton vote ★</span>
+      </div>
+    </div>
+
+    <header class="msn-bar">
+      <span class="dougs-logo" aria-label="Dougs">dougs<span class="dot">.</span></span>
+      <span class="msn-status" id="msn-status"><span class="presence" aria-hidden="true"></span><span id="msn-status-text">En ligne · Déguisé·e</span></span>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <!-- Splash Matrix -->
+      <section class="screen" data-screen="splash" aria-live="polite">
+        <div class="matrix">
+          <p class="matrix-line">Réveille-toi, Néo…</p>
+          <p class="matrix-line delay">Le concours t'attend.</p>
+          <p class="matrix-line delay2"><span class="blink">█</span></p>
+        </div>
+      </section>
+
+      <!-- Accueil -->
+      <section class="screen" data-screen="home" hidden>
+        <div class="win98" id="win-home">
+          <div class="win98-title"><span>🎭 Concours_Deguisement_2026.exe</span><span class="win98-btns" aria-hidden="true"><i>_</i><i>□</i><i>×</i></span></div>
+          <div class="win98-body">
+            <h1 class="wordart">Concours de déguisement</h1>
+            <p class="subtitle">Dougs · édition 2026 · le grand vote</p>
+
+            <div class="nokia" aria-label="Compte à rebours avant la clôture du vote">
+              <div class="nokia-ear" aria-hidden="true"></div>
+              <p class="nokia-brand" aria-hidden="true">DOUGIA</p>
+              <div class="nokia-screen">
+                <canvas id="snake" class="snake" width="168" height="96" hidden aria-label="Jeu Snake"></canvas>
+                <div id="lcd" class="lcd">
+                  <p class="lcd-label" id="lcd-label">Fin du vote dans</p>
+                  <p class="lcd-time" id="countdown" role="timer" aria-live="off">--:--:--</p>
+                  <p class="lcd-small" id="countdown-sub">26/11 · 23:59:59</p>
+                </div>
+              </div>
+              <div class="nokia-keys">
+                <button type="button" class="nokia-key" id="snake-toggle">🐍 Snake</button>
+                <div class="nokia-pad" id="snake-pad" hidden>
+                  <button type="button" class="nokia-key" data-dir="up" aria-label="Haut">2 ▲</button>
+                  <button type="button" class="nokia-key" data-dir="left" aria-label="Gauche">4 ◀</button>
+                  <button type="button" class="nokia-key" data-dir="right" aria-label="Droite">6 ▶</button>
+                  <button type="button" class="nokia-key" data-dir="down" aria-label="Bas">8 ▼</button>
+                </div>
+              </div>
+            </div>
+            <p class="boyard" id="boyard">🗝️ Le Père Fouras a parlé : la herse tombe à minuit.</p>
+
+            <button type="button" class="dougs-button large full-width round cta" id="cta-start">Je vote ➜</button>
+            <p class="tiny color-gray-350 center">Un seul vote par personne. Les résultats se débloquent après ton vote.</p>
+          </div>
+        </div>
+        <div class="badges" aria-hidden="true">
+          <span class="badge construction">🚧 Site en construction</span>
+          <span class="badge spin">📀</span>
+          <span class="badge">Optimisé Nokia 3310</span>
+          <span class="badge">Fait avec Bloc-notes</span>
+        </div>
+      </section>
+
+      <!-- Identification (Minitel) -->
+      <section class="screen" data-screen="identify" hidden>
+        <div class="win98">
+          <div class="win98-title"><span>📟 Minitel.exe</span><span class="win98-btns" aria-hidden="true"><i>_</i><i>□</i><i>×</i></span></div>
+          <div class="win98-body">
+            <div class="minitel" aria-hidden="true"><span>3615</span> DOUGS <small>· 0,34 F/min</small></div>
+            <p class="friends">Celui qui s'identifie</p>
+            <h2>Qui es-tu&nbsp;?</h2>
+            <form id="identify-form" novalidate>
+              <div class="form-field combobox" id="me-combo">
+                <label id="me-label" for="me-input">Ton nom</label>
+                <div class="combobox-wrap">
+                  <input id="me-input" type="text" role="combobox" autocomplete="off" autocapitalize="words" spellcheck="false"
+                    aria-autocomplete="list" aria-expanded="false" aria-controls="me-listbox" aria-describedby="me-status"
+                    placeholder="Tape ton prénom ou ton nom">
+                  <ul id="me-listbox" role="listbox" aria-labelledby="me-label" class="listbox" hidden></ul>
+                </div>
+                <p id="me-status" class="hint" aria-live="polite"></p>
+                <div class="selected-chip" id="me-chip" hidden></div>
+              </div>
+
+              <div class="form-field">
+                <label for="start-date">Ta date d'arrivée chez Dougs</label>
+                <input id="start-date" type="date" required min="1900-01-01" max="2030-12-31">
+                <p class="hint">Celle de ton contrat dans Lucca. C'est notre « mot de passe » du jour.</p>
+              </div>
+              <div class="form-field">
+                <label for="email">Ton email Dougs</label>
+                <input id="email" type="email" required inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="prenom.nom@dougs.fr">
+                <p class="form-field-error" id="email-error" hidden>Il faut une adresse @dougs.fr.</p>
+              </div>
+              <div class="panel-info error" id="identify-error" role="alert" hidden></div>
+              <button type="submit" class="dougs-button large full-width round" id="identify-submit">Se connecter (56k)</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Vote -->
+      <section class="screen" data-screen="vote" hidden>
+        <div class="win98">
+          <div class="win98-title"><span>🗳️ Vote.exe</span><span class="win98-btns" aria-hidden="true"><i>_</i><i>□</i><i>×</i></span></div>
+          <div class="win98-body">
+            <p class="friends">Celui qui vote</p>
+            <div class="me-card" id="me-card"></div>
+            <h2>Pour qui votes-tu&nbsp;?</h2>
+            <p class="small color-gray-350 spice">🎤 « Dis-moi ce que tu veux, ce que tu veux vraiment vraiment… »</p>
+            <div class="form-field combobox" id="cand-combo">
+              <label id="cand-label" for="cand-input">Le meilleur déguisement</label>
+              <div class="combobox-wrap">
+                <input id="cand-input" type="text" role="combobox" autocomplete="off" autocapitalize="words" spellcheck="false"
+                  aria-autocomplete="list" aria-expanded="false" aria-controls="cand-listbox" aria-describedby="cand-status"
+                  placeholder="Cherche un·e collègue">
+                <ul id="cand-listbox" role="listbox" aria-labelledby="cand-label" class="listbox" hidden></ul>
+              </div>
+              <p id="cand-status" class="hint" aria-live="polite"></p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Confirmation (Pokémon + Qui veut gagner des millions) -->
+      <section class="screen" data-screen="confirm" hidden>
+        <div class="win98">
+          <div class="win98-title"><span>⚠️ Confirmation</span><span class="win98-btns" aria-hidden="true"><i>_</i><i>□</i><i>×</i></span></div>
+          <div class="win98-body">
+            <p class="pokemon-text">Un·e collègue sauvage apparaît&nbsp;!</p>
+            <div class="confirm-card" id="confirm-card"></div>
+            <p class="millionaire-q">C'est ton dernier mot&nbsp;?</p>
+            <div class="panel-info error" id="vote-error" role="alert" hidden></div>
+            <div class="millionaire-answers">
+              <button type="button" class="dougs-button large full-width round" id="confirm-vote">A : C'est mon dernier mot&nbsp;!</button>
+              <button type="button" class="dougs-button large full-width round secondary" id="cancel-vote">B : Je change d'avis</button>
+            </div>
+            <p class="tiny color-gray-350 center">Une fois validé, ton vote ne peut plus être modifié.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Résultats -->
+      <section class="screen" data-screen="results" hidden>
+        <div class="win98">
+          <div class="win98-title"><span>🏆 Classement.xls</span><span class="win98-btns" aria-hidden="true"><i>_</i><i>□</i><i>×</i></span></div>
+          <div class="win98-body">
+            <p class="friends">Celui qui gagne</p>
+            <div class="panel-info success" id="results-banner" role="status"></div>
+            <div class="podium" id="podium" aria-label="Podium"></div>
+            <h3 class="others-title" id="others-title" hidden>Les autres déguisements</h3>
+            <ol class="others" id="others" aria-labelledby="others-title"></ol>
+            <p class="refresh tiny" id="refresh-info" aria-live="off"><span class="tamago" aria-hidden="true">🥚</span> <span id="refresh-text"></span></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Vote fermé, pas voté -->
+      <section class="screen" data-screen="closed" hidden>
+        <div class="win98">
+          <div class="win98-title"><span>🚢 Titanic.avi</span><span class="win98-btns" aria-hidden="true"><i>_</i><i>□</i><i>×</i></span></div>
+          <div class="win98-body center">
+            <p class="titanic" aria-hidden="true">🚢🧊</p>
+            <h2>Le vote a coulé à minuit</h2>
+            <p>Il est trop tard, Rose. Le concours est clos et seuls les votants peuvent voir le classement.</p>
+            <p class="small color-gray-350">Rendez-vous l'an prochain, avec un déguisement encore plus fou.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Erreur de configuration / réseau -->
+      <section class="screen" data-screen="error" hidden>
+        <div class="win98">
+          <div class="win98-title bsod-title"><span>💥 Erreur fatale</span></div>
+          <div class="win98-body bsod">
+            <p>Une exception 0E s'est produite à 0028:C0011E36.</p>
+            <p id="fatal-text">Impossible de joindre le serveur.</p>
+            <button type="button" class="dougs-button full-width" onclick="location.reload()">Appuyer sur une touche pour continuer</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Trombi, l'assistant -->
+    <aside class="clippy" id="clippy" aria-live="polite" hidden>
+      <div class="clippy-bubble">
+        <p id="clippy-text"></p>
+        <button type="button" class="clippy-close" id="clippy-close" aria-label="Masquer l'assistant">OK</button>
+      </div>
+      <div class="clippy-body" aria-hidden="true">📎<span class="eyes">👀</span></div>
+    </aside>
+
+    <!-- Modem 56k -->
+    <div class="modem" id="modem" role="status" aria-live="assertive" hidden>
+      <div class="win98 modem-win">
+        <div class="win98-title"><span>📞 Connexion à Dougs-Net</span></div>
+        <div class="win98-body">
+          <p id="modem-text">Numérotation… krrrr-pshhhh-tuuuut</p>
+          <div class="progress"><div class="progress-bar"></div></div>
+          <p class="tiny color-gray-350">56 000 bps · ne décroche pas le téléphone</p>
+        </div>
+      </div>
+    </div>
+
+    <footer class="taskbar">
+      <span class="start-btn" aria-hidden="true">🪟 Démarrer</span>
+      <span class="counter" title="Compteur de votes"><span class="sr-only">Nombre de votes : </span><span id="visit-counter" class="counter-digits">000000</span><span class="counter-label" aria-hidden="true">votes</span></span>
+      <button type="button" class="wizz" id="wizz" aria-label="Envoyer un Wizz">Wizz&nbsp;!</button>
+      <span class="clock" id="clock" aria-hidden="true">--:--</span>
+    </footer>
+  </div>
+
+  <noscript><p style="padding:16px">Ce site a besoin de JavaScript, comme en 1998.</p></noscript>
+
+  <script src="assets/vendor/qrcode.js"></script>
+  <script src="assets/js/config.js"></script>
+  <script type="module" src="assets/js/app.js"></script>
+</body>
+</html>
