@@ -33,9 +33,9 @@ async function rpc(fn, args = {}, { signal } = {}) {
 export const api = {
   status: () => rpc('get_status'),
   search: (q, signal) => rpc('search_employees', { q }, { signal }),
-  identify: (id, startDate, email) => rpc('identify', { p_voter_id: id, p_start_date: startDate, p_email: email }),
-  castVote: (id, startDate, email, candidateId, deviceToken) => rpc('cast_vote', {
-    p_voter_id: id, p_start_date: startDate, p_email: email, p_candidate_id: candidateId, p_device_token: deviceToken,
+  identify: (email, startDate) => rpc('identify', { p_email: email, p_start_date: startDate }),
+  castVote: (email, startDate, candidateId, deviceToken) => rpc('cast_vote', {
+    p_email: email, p_start_date: startDate, p_candidate_id: candidateId, p_device_token: deviceToken,
   }),
-  results: (id, startDate) => rpc('get_results', { p_voter_id: id, p_start_date: startDate }),
+  results: (email, startDate) => rpc('get_results', { p_email: email, p_start_date: startDate }),
 };

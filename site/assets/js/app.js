@@ -1,7 +1,6 @@
 import { api, isConfigured } from './api.js';
 import { loadIdentity, saveIdentity } from './storage.js';
 import { createCombobox } from './combobox.js';
-import { createSnake } from './snake.js';
 import { avatarEl, esc, fullName } from './ui.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -14,14 +13,13 @@ const state = {
   offset: 0,         // heure serveur - heure locale (ms)
   deadline: DEFAULT_DEADLINE,
   closed: false,
-  me: null,          // personne choisie à l'étape « Qui es-tu ? »
   candidate: null,
   screen: null,
   pollTimer: null,
 };
 
 const ERRORS = {
-  invalid: "Ces informations ne correspondent pas. Vérifie ton nom, ta date d'arrivée et ton email @dougs.fr.",
+  invalid: "Ces informations ne correspondent pas. Vérifie ton email @dougs.fr et ton mois d'arrivée (MM/AAAA).",
   rate_limited: 'Trop de tentatives. Le Père Fouras te demande de patienter 15 minutes.',
   closed: 'Le vote est clos depuis minuit.',
   self_vote: "Tu ne peux pas voter pour toi-même. Bien essayé, Sangoku.",
@@ -31,7 +29,7 @@ const ERRORS = {
 
 const CLIPPY = {
   home: "On dirait que tu essaies de voter pour un déguisement. Besoin d'aide ? Appuie sur « Je vote ».",
-  identify: "Ta date d'arrivée est celle de ton contrat dans Lucca. Je ne la répète à personne, promis.",
+  identify: "Ton mois d'arrivée est celui de ton contrat dans Lucca. Je ne le répète à personne, promis.",
   vote: 'Tu ne peux pas voter pour toi-même. J’ai essayé, ça ne marche pas.',
   confirm: 'Attention : un vote, c’est comme un tatouage. Définitif.',
   results: 'Le classement se met à jour tout seul toutes les 10 secondes. Pas besoin de F5.',
@@ -47,7 +45,6 @@ function show(name) {
   state.screen = name;
   document.querySelectorAll('[data-screen]').forEach((s) => { s.hidden = s.dataset.screen !== name; });
   if (name !== 'results') stopPolling();
-  if (name !== 'home') snake?.stop();
   window.scrollTo({ top: 0 });
   const heading = document.querySelector(`[data-screen="${name}"] h1, [data-screen="${name}"] h2`);
   if (heading) { heading.setAttribute('tabindex', '-1'); heading.focus({ preventScroll: true }); }
@@ -129,25 +126,6 @@ function renderQr() {
   $('#qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
 }
 
-// ------------------------------------------------------------------ Snake
-let snake = null;
-function setupSnake() {
-  const canvas = $('#snake');
-  const lcd = $('#lcd');
-  const pad = $('#snake-pad');
-  const btn = $('#snake-toggle');
-  const stop = () => { canvas.hidden = true; lcd.hidden = false; pad.hidden = true; btn.textContent = '🐍 Snake'; };
-  snake = createSnake(canvas, { onExit: () => { snake.stop(); stop(); } });
-  const origStop = snake.stop;
-  snake.stop = () => { origStop(); stop(); };
-  btn.addEventListener('click', () => {
-    if (snake.running) { snake.stop(); return; }
-    canvas.hidden = false; lcd.hidden = true; pad.hidden = false; btn.textContent = '⏹ Quitter';
-    snake.start();
-  });
-  pad.querySelectorAll('[data-dir]').forEach((b) => b.addEventListener('click', () => snake.turn(b.dataset.dir)));
-}
-
 // ------------------------------------------------------------------ Wizz (MSN)
 $('#wizz').addEventListener('click', () => {
   const win = document.querySelector('[data-screen]:not([hidden]) .win98');
@@ -159,31 +137,21 @@ $('#wizz').addEventListener('click', () => {
 });
 
 // ------------------------------------------------------------------ Identification
-const meCombo = createCombobox({
-  input: $('#me-input'),
-  listbox: $('#me-listbox'),
-  status: $('#me-status'),
-  search: (q, signal) => api.search(q, signal),
-  onSelect: (p) => {
-    state.me = p;
-    const chip = $('#me-chip');
-    chip.innerHTML = '';
-    chip.append(avatarEl(p, 40));
-    const info = document.createElement('span');
-    info.className = 'grow';
-    info.innerHTML = `<span class="bold">${esc(fullName(p))}</span><br><span class="tiny color-gray-350">${esc(p.department || '')}</span>`;
-    const change = document.createElement('button');
-    change.type = 'button';
-    change.className = 'dougs-button ghost';
-    change.textContent = 'Changer';
-    change.addEventListener('click', () => {
-      state.me = null; chip.hidden = true; $('#me-input').closest('.combobox-wrap').hidden = false; meCombo.reset(); meCombo.focus();
-    });
-    chip.append(info, change);
-    chip.hidden = false;
-    $('#me-input').closest('.combobox-wrap').hidden = true;
-    $('#start-date').focus();
-  },
+// « 9/2021 », « 09/2021 », « 09-2021 », « 092021 » → « 2021-09-01 » (seul le mois compte côté serveur).
+function parseMonth(v) {
+  const m = String(v).trim().match(/^(\d{1,2})\s*[/.\- ]?\s*(\d{4})$/);
+  if (!m) return null;
+  const month = Number(m[1]);
+  const year = Number(m[2]);
+  if (month < 1 || month > 12 || year < 1900 || year > 2100) return null;
+  return `${year}-${String(month).padStart(2, '0')}-01`;
+}
+
+// Saisie assistée : « 092021 » s'affiche « 09/2021 ».
+$('#start-month').addEventListener('input', (e) => {
+  if (e.inputType?.startsWith('delete')) return;
+  const digits = e.target.value.replace(/\D/g, '').slice(0, 6);
+  e.target.value = digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits;
 });
 
 $('#email').addEventListener('blur', () => {
@@ -202,18 +170,17 @@ function identifyError(code) {
 $('#identify-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   $('#identify-error').hidden = true;
-  const date = $('#start-date').value;
+  const date = parseMonth($('#start-month').value);
   const email = $('#email').value.trim().toLowerCase();
-  if (!state.me) { identifyError('invalid'); $('#identify-error').textContent = 'Choisis ton nom dans la liste.'; meCombo.focus(); return; }
-  if (!date) { identifyError('invalid'); $('#identify-error').textContent = "Indique ta date d'arrivée."; $('#start-date').focus(); return; }
   if (!EMAIL_RE.test(email)) { $('#email-error').hidden = false; $('#email').focus(); return; }
+  if (!date) { identifyError('invalid'); $('#identify-error').textContent = "Indique ton mois et ton année d'arrivée, au format MM/AAAA."; $('#start-month').focus(); return; }
 
   const btn = $('#identify-submit');
   btn.disabled = true;
   try {
-    const res = await withModem(api.identify(state.me.id, date, email));
+    const res = await withModem(api.identify(email, date));
     if (!res.ok) { identifyError(res.error); return; }
-    state.identity = { ...state.identity, voter_id: state.me.id, start_date: date, email, voter: res.voter, has_voted: res.has_voted };
+    state.identity = { ...state.identity, voter_id: res.voter.id, start_date: date, email, voter: res.voter, has_voted: res.has_voted };
     await saveIdentity(state.identity);
     afterIdentified();
   } catch {
@@ -283,7 +250,7 @@ $('#confirm-vote').addEventListener('click', async () => {
   $('#vote-error').hidden = true;
   try {
     const res = await withModem(
-      api.castVote(id.voter_id, id.start_date, id.email, state.candidate.id, id.device_token),
+      api.castVote(id.email, id.start_date, state.candidate.id, id.device_token),
       'Envoi du bulletin… krrrr-pshhhh 📨',
     );
     if (res.ok || res.error === 'already_voted') {
@@ -326,7 +293,7 @@ async function refreshResults() {
   const egg = document.querySelector('.tamago');
   egg.classList.add('busy');
   try {
-    const res = await api.results(id.voter_id, id.start_date);
+    const res = await api.results(id.email, id.start_date);
     if (!res.ok) {
       if (res.error === 'not_voted') { state.identity.has_voted = false; await saveIdentity(state.identity); afterIdentified(); return; }
       $('#refresh-text').textContent = ERRORS[res.error] || ERRORS.invalid;
@@ -421,7 +388,6 @@ $('#cta-start').addEventListener('click', () => {
 // ------------------------------------------------------------------ Démarrage
 async function boot() {
   renderQr();
-  setupSnake();
   if (!isConfigured()) {
     $('#fatal-text').textContent = 'Configuration Supabase absente (assets/js/config.js).';
     show('error');
@@ -445,7 +411,7 @@ async function boot() {
 
   if (identity.voter_id && identity.start_date && identity.email) {
     try {
-      const res = await api.identify(identity.voter_id, identity.start_date, identity.email);
+      const res = await api.identify(identity.email, identity.start_date);
       if (res.ok) {
         state.identity = { ...identity, voter: res.voter, has_voted: res.has_voted || identity.has_voted };
         await saveIdentity(state.identity);

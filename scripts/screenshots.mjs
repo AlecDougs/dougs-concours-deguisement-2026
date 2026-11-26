@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Parcours complet en viewport mobile + captures d'écran (Playwright).
 //
-//   BASE_URL=http://localhost:4173 VOTER_QUERY="imane aber" VOTER_DATE=2024-09-09 \
+//   BASE_URL=http://localhost:4173 VOTER_QUERY="imane aber" VOTER_DATE=09/2024 \
 //   VOTER_EMAIL=imane.abercham@dougs.fr CANDIDATE_QUERY="susana" node scripts/screenshots.mjs
 //
 // À lancer contre le serveur de dev (scripts/dev-server.mjs) : le vote est réel
@@ -58,34 +58,20 @@ for (const [label, device] of [['iphone', devices['iPhone 13']], ['android-360',
     .map((b) => b.textContent.trim()));
   assert(small.length === 0, `cibles tactiles >= 44px (${small.join(', ') || 'toutes'})`);
 
-  // Snake
-  await page.tap('#snake-toggle');
-  await page.tap('[data-dir="down"]');
-  await page.waitForTimeout(500);
-  await shot(page, `${label}-02-snake`);
-  await page.tap('#snake-toggle');
-
   // Identification
   await page.tap('#cta-start');
   await page.waitForSelector('[data-screen="identify"]:not([hidden])');
-  await page.fill('#me-input', VOTER_QUERY);
-  await page.waitForSelector('#me-listbox [role="option"]');
-  assert((await page.getAttribute('#me-input', 'aria-expanded')) === 'true', 'combobox : aria-expanded=true');
-  await page.keyboard.press('ArrowDown');
-  assert(Boolean(await page.getAttribute('#me-input', 'aria-activedescendant')), 'combobox : aria-activedescendant au clavier');
   await shot(page, `${label}-03-qui-es-tu`);
-  await page.keyboard.press('Enter');
-  await page.waitForSelector('#me-chip:not([hidden])');
 
   // Mauvaise date : erreur générique
-  await page.fill('#start-date', '2001-01-01');
   await page.fill('#email', VOTER_EMAIL);
+  await page.fill('#start-month', '01/2001');
   await page.tap('#identify-submit');
   await page.waitForSelector('#identify-error:not([hidden])');
   assert((await page.textContent('#identify-error')).includes('ne correspondent pas'), 'mauvaise date : message générique');
   await shot(page, `${label}-04-identification-erreur`);
 
-  await page.fill('#start-date', VOTER_DATE);
+  await page.fill('#start-month', VOTER_DATE);
   await page.tap('#identify-submit');
   await page.waitForSelector('[data-screen="vote"]:not([hidden])', { timeout: 10_000 });
   await shot(page, `${label}-05-vote`);
@@ -125,11 +111,8 @@ for (const [label, device] of [['iphone', devices['iPhone 13']], ['android-360',
   await p2.goto(BASE);
   await p2.waitForSelector('[data-screen="home"]:not([hidden])');
   await p2.tap('#cta-start');
-  await p2.fill('#me-input', VOTER_QUERY);
-  await p2.waitForSelector('#me-listbox [role="option"]');
-  await p2.tap('#me-listbox [role="option"]');
-  await p2.fill('#start-date', VOTER_DATE);
   await p2.fill('#email', VOTER_EMAIL);
+  await p2.fill('#start-month', VOTER_DATE);
   await p2.tap('#identify-submit');
   await p2.waitForSelector('[data-screen="results"]:not([hidden])', { timeout: 10_000 });
   assert(true, 'nouveau navigateur : déjà voté => direction les résultats (pas de 2e vote)');

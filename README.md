@@ -10,7 +10,7 @@ site/                      → publié tel quel sur GitHub Pages
   index.html
   assets/css/dougs-tokens.css   tokens du DS Dougs (ne pas modifier)
   assets/css/app.css            couche rétro (Win98, Nokia, Minitel, Game Boy…)
-  assets/js/                    app, API RPC, combobox ARIA, stockage, Snake
+  assets/js/                    app, API RPC, combobox ARIA, stockage
   assets/vendor/qrcode.js       qrcode-generator (MIT)
 supabase/migrations/0001_init.sql   tables, RLS, RPC (idempotent)
 supabase/tests/                     tests SQL des RPC
@@ -29,9 +29,9 @@ scripts/screenshots.mjs             parcours Playwright mobile + captures
 |---|---|
 | `get_status()` | heure serveur, clôture, nombre total de votes (compteur) |
 | `search_employees(q)` | id, nom, département, avatar ; `limit 20`, insensible aux accents/casse (`unaccent`) ; **jamais `start_date`** |
-| `identify(p_voter_id, p_start_date, p_email)` | vérifie l'identité, renvoie `has_voted` |
-| `cast_vote(p_voter_id, p_start_date, p_email, p_candidate_id, p_device_token)` | le vote |
-| `get_results(p_voter_id, p_start_date)` | classement, **seulement si ce votant a déjà voté** (podium avec avatars + autres avec nombre de votes) |
+| `identify(p_email, p_start_date)` | vérifie l'identité (email + **mois/année** d'arrivée, le jour est ignoré), renvoie `has_voted` |
+| `cast_vote(p_email, p_start_date, p_candidate_id, p_device_token)` | le vote |
+| `get_results(p_email, p_start_date)` | classement, **seulement si ce votant a déjà voté** (podium avec avatars + autres avec nombre de votes) |
 
 Contrôles de `cast_vote`, dans l'ordre :
 1. `now() < 2026-11-27 00:00:00+01` (heure serveur) ;
@@ -50,6 +50,10 @@ L'IP est lue dans les en-têtes transmis par PostgREST (`cf-connecting-ip`, sino
 Côté client, `voter_id`, `device_token`, date et email sont gardés en triple (cookie + localStorage + IndexedDB). Rouvrir le site ramène donc aux résultats, jamais à l'écran de vote, et il n'y a pas de bouton « se déconnecter ». C'est du **confort** : vider le navigateur et se ré-identifier mène aux résultats, puisque le serveur sait déjà que la personne a voté.
 
 Seule la clé anon/publishable est dans le front. Le workflow refuse de publier une clé `service_role` / `sb_secret_`, ainsi que tout fichier `employees*` dans `site/`.
+
+## Compte de test
+
+`steve.jobs@dougs.fr` + `01/1970` (id -1970, `is_test = true`, créé par la migration) permet de tester tout le parcours en prod : il n'apparaît pas dans la recherche, on ne peut pas voter pour lui et son vote n'est compté ni dans le classement ni dans le compteur. Pour rejouer le test : `delete from public.votes where voter_id = -1970;`
 
 ## ⚠️ Limite connue : la date d'arrivée n'est pas un secret fort
 
@@ -146,7 +150,7 @@ DATABASE_CONNECTION_STRING=postgresql://postgres@localhost:5432/concours npm run
 Puis, dans un autre terminal :
 
 ```bash
-VOTER_QUERY="prénom nom" VOTER_DATE=AAAA-MM-JJ VOTER_EMAIL=prenom.nom@dougs.fr CANDIDATE_QUERY="autre" npm run screenshots
+VOTER_QUERY="prénom nom" VOTER_DATE=MM/AAAA VOTER_EMAIL=prenom.nom@dougs.fr CANDIDATE_QUERY="autre" npm run screenshots
 ```
 
 Le parcours vérifie :

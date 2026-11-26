@@ -17,9 +17,9 @@ const pool = new pg.Pool({ connectionString: process.env.DATABASE_CONNECTION_STR
 const RPC = {
   get_status: { args: [], set: false },
   search_employees: { args: [['q', 'text']], set: true },
-  identify: { args: [['p_voter_id', 'int'], ['p_start_date', 'date'], ['p_email', 'text']], set: false },
-  cast_vote: { args: [['p_voter_id', 'int'], ['p_start_date', 'date'], ['p_email', 'text'], ['p_candidate_id', 'int'], ['p_device_token', 'text']], set: false },
-  get_results: { args: [['p_voter_id', 'int'], ['p_start_date', 'date']], set: false },
+  identify: { args: [['p_email', 'text'], ['p_start_date', 'date']], set: false },
+  cast_vote: { args: [['p_email', 'text'], ['p_start_date', 'date'], ['p_candidate_id', 'int'], ['p_device_token', 'text']], set: false },
+  get_results: { args: [['p_email', 'text'], ['p_start_date', 'date']], set: false },
 };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
 

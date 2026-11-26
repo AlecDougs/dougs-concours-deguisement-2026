@@ -72,20 +72,10 @@
               <div class="nokia-ear" aria-hidden="true"></div>
               <p class="nokia-brand" aria-hidden="true">DOUGIA</p>
               <div class="nokia-screen">
-                <canvas id="snake" class="snake" width="168" height="96" hidden aria-label="Jeu Snake"></canvas>
                 <div id="lcd" class="lcd">
                   <p class="lcd-label" id="lcd-label">Fin du vote dans</p>
                   <p class="lcd-time" id="countdown" role="timer" aria-live="off">--:--:--</p>
                   <p class="lcd-small" id="countdown-sub">26/11 · 23:59:59</p>
-                </div>
-              </div>
-              <div class="nokia-keys">
-                <button type="button" class="nokia-key" id="snake-toggle">🐍 Snake</button>
-                <div class="nokia-pad" id="snake-pad" hidden>
-                  <button type="button" class="nokia-key" data-dir="up" aria-label="Haut">2 ▲</button>
-                  <button type="button" class="nokia-key" data-dir="left" aria-label="Gauche">4 ◀</button>
-                  <button type="button" class="nokia-key" data-dir="right" aria-label="Droite">6 ▶</button>
-                  <button type="button" class="nokia-key" data-dir="down" aria-label="Bas">8 ▼</button>
                 </div>
               </div>
             </div>
@@ -112,27 +102,15 @@
             <p class="friends">Celui qui s'identifie</p>
             <h2>Qui es-tu&nbsp;?</h2>
             <form id="identify-form" novalidate>
-              <div class="form-field combobox" id="me-combo">
-                <label id="me-label" for="me-input">Ton nom</label>
-                <div class="combobox-wrap">
-                  <input id="me-input" type="text" role="combobox" autocomplete="off" autocapitalize="words" spellcheck="false"
-                    aria-autocomplete="list" aria-expanded="false" aria-controls="me-listbox" aria-describedby="me-status"
-                    placeholder="Tape ton prénom ou ton nom">
-                  <ul id="me-listbox" role="listbox" aria-labelledby="me-label" class="listbox" hidden></ul>
-                </div>
-                <p id="me-status" class="hint" aria-live="polite"></p>
-                <div class="selected-chip" id="me-chip" hidden></div>
-              </div>
-
-              <div class="form-field">
-                <label for="start-date">Ta date d'arrivée chez Dougs</label>
-                <input id="start-date" type="date" required min="1900-01-01" max="2030-12-31">
-                <p class="hint">Celle de ton contrat dans Lucca. C'est notre « mot de passe » du jour.</p>
-              </div>
               <div class="form-field">
                 <label for="email">Ton email Dougs</label>
                 <input id="email" type="email" required inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="prenom.nom@dougs.fr">
                 <p class="form-field-error" id="email-error" hidden>Il faut une adresse @dougs.fr.</p>
+              </div>
+              <div class="form-field">
+                <label for="start-month">Ton mois et ton année d'arrivée chez Dougs</label>
+                <input id="start-month" type="text" required inputmode="numeric" autocomplete="off" maxlength="7" placeholder="MM/AAAA" pattern="\d{1,2}/\d{4}">
+                <p class="hint">Ceux de ton contrat dans Lucca, par exemple 09/2021. C'est notre « mot de passe » du jour.</p>
               </div>
               <div class="panel-info error" id="identify-error" role="alert" hidden></div>
               <button type="submit" class="dougs-button large full-width round" id="identify-submit">Se connecter (56k)</button>

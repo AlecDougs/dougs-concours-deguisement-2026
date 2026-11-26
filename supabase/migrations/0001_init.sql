@@ -22,6 +22,11 @@ create table if not exists public.employees (
   avatar      text,            -- data URL JPEG 96 px
   start_date  date not null    -- ne sort JAMAIS vers le client
 );
+-- Identification par email (normalisé, minuscules) + mois/année d'arrivée.
+alter table public.employees add column if not exists email   text;
+-- Compte de test : exclu de la recherche, des candidats, des résultats et du compteur.
+alter table public.employees add column if not exists is_test boolean not null default false;
+create unique index if not exists employees_email_uq on public.employees (email);
 
 create table if not exists public.votes (
   voter_id      int primary key references public.employees(id),
@@ -165,13 +170,27 @@ begin
   end if;
 
   select e.start_date into real_start from public.employees e where e.id = p_voter_id;
-  if real_start is null or p_start_date is null or real_start <> p_start_date then
+  if real_start is null or p_start_date is null
+     or date_trunc('month', real_start) <> date_trunc('month', p_start_date) then
     insert into public.vote_attempts (voter_id, ip, created_at) values (p_voter_id, p_ip, private.now_());
     return 'invalid';
   end if;
 
   return null;
 end
+$$;
+
+-- Votant désigné par son email (NULL si inconnu).
+create or replace function private.voter_by_email(p_email text) returns int
+language sql stable set search_path = '' as
+$$ select e.id from public.employees e where e.email = private.normalize_email(p_email) $$;
+
+-- Votes pris en compte : ceux des comptes de test sont exclus.
+create or replace function private.counted_votes() returns setof public.votes
+language sql stable set search_path = '' as
+$$
+  select v.* from public.votes v
+  where not exists (select 1 from public.employees t where t.id = v.voter_id and t.is_test)
 $$;
 
 create or replace function private.employee_json(e public.employees, with_avatar boolean)
@@ -199,12 +218,13 @@ $$
     'server_now', private.now_(),
     'deadline',   private.vote_deadline(),
     'closed',     private.now_() >= private.vote_deadline(),
-    'votes',      (select count(*) from public.votes)
+    'votes',      (select count(*) from private.counted_votes())
   )
 $$;
 
 -- Recherche de collaborateurs : insensible aux accents et à la casse, chaque mot
--- tapé doit apparaître dans « prénom nom ». Jamais de start_date.
+-- tapé doit apparaître dans « prénom nom ». Jamais de start_date ni d'email.
+-- Les comptes de test n'y apparaissent pas.
 create or replace function public.search_employees(q text)
 returns table (id int, first_name text, last_name text, department text, avatar text)
 language sql stable security definer set search_path = '' as
@@ -215,6 +235,7 @@ $$
   select e.id, e.first_name, e.last_name, e.department, e.avatar
   from public.employees e, needle n
   where cardinality(n.words) > 0
+    and not e.is_test
     and not exists (
       select 1 from unnest(n.words) w
       where strpos(private.norm(e.first_name || ' ' || e.last_name), w) = 0
@@ -226,40 +247,48 @@ $$
   limit 20
 $$;
 
--- Étape « Qui es-tu ? » : vérifie l'identité, dit si la personne a déjà voté.
-create or replace function public.identify(p_voter_id int, p_start_date date, p_email text)
+-- Anciennes signatures (identification par voter_id + date exacte).
+drop function if exists public.identify(int, date, text);
+drop function if exists public.cast_vote(int, date, text, int, text);
+drop function if exists public.get_results(int, date);
+
+-- Étape « Qui es-tu ? » : email + mois/année d'arrivée (p_start_date : n'importe
+-- quel jour du mois, seul le mois compte). Dit si la personne a déjà voté.
+create or replace function public.identify(p_email text, p_start_date date)
 returns jsonb
 language plpgsql volatile security definer set search_path = '' as
 $$
 declare
   ip inet := private.client_ip();
+  voter int := private.voter_by_email(p_email);
   err text;
   me public.employees;
 begin
-  err := private.check_identity(p_voter_id, p_start_date, p_email, ip);
+  err := private.check_identity(voter, p_start_date, p_email, ip);
   if err is not null then
     return jsonb_build_object('ok', false, 'error', err);
   end if;
-  select * into me from public.employees e where e.id = p_voter_id;
+  select * into me from public.employees e where e.id = voter;
   return jsonb_build_object(
     'ok', true,
     'voter', private.employee_json(me, true),
-    'has_voted', exists (select 1 from public.votes v where v.voter_id = p_voter_id),
+    'has_voted', exists (select 1 from public.votes v where v.voter_id = voter),
     'closed', private.now_() >= private.vote_deadline()
   );
 end
 $$;
 
--- Le vote. Contrôles dans l'ordre : clôture, email, rate-limit + date,
--- candidat ≠ votant, candidat existant, pas déjà voté.
+-- Le vote. Contrôles dans l'ordre : clôture, email, rate-limit + mois d'arrivée,
+-- candidat ≠ votant, candidat existant (hors compte de test), pas déjà voté.
 create or replace function public.cast_vote(
-  p_voter_id int, p_start_date date, p_email text, p_candidate_id int, p_device_token text
+  p_email text, p_start_date date, p_candidate_id int, p_device_token text
 )
 returns jsonb
 language plpgsql volatile security definer set search_path = '' as
 $$
 declare
   ip inet := private.client_ip();
+  voter int := private.voter_by_email(p_email);
   err text;
 begin
   -- (1) clôture, heure du serveur uniquement
@@ -267,23 +296,23 @@ begin
     return jsonb_build_object('ok', false, 'error', 'closed');
   end if;
 
-  -- (2) email @dougs.fr, (3) date d'arrivée, (4) rate-limit
-  err := private.check_identity(p_voter_id, p_start_date, p_email, ip);
+  -- (2) email @dougs.fr connu, (3) rate-limit, (4) mois d'arrivée
+  err := private.check_identity(voter, p_start_date, p_email, ip);
   if err is not null then
     return jsonb_build_object('ok', false, 'error', err);
   end if;
 
   -- (5) pas de vote pour soi-même
-  if p_candidate_id is null or p_candidate_id = p_voter_id then
+  if p_candidate_id is null or p_candidate_id = voter then
     return jsonb_build_object('ok', false, 'error', 'self_vote');
   end if;
-  if not exists (select 1 from public.employees e where e.id = p_candidate_id) then
+  if not exists (select 1 from public.employees e where e.id = p_candidate_id and not e.is_test) then
     return jsonb_build_object('ok', false, 'error', 'invalid_candidate');
   end if;
 
   -- (6) un seul vote par personne (la PK sur voter_id fait foi)
   insert into public.votes (voter_id, candidate_id, email, device_token, ip, created_at)
-  values (p_voter_id, p_candidate_id, private.normalize_email(p_email),
+  values (voter, p_candidate_id, private.normalize_email(p_email),
           left(p_device_token, 64), ip, private.now_())
   on conflict (voter_id) do nothing;
   if not found then
@@ -294,30 +323,27 @@ begin
 end
 $$;
 
--- Classement, uniquement pour qui a déjà voté.
-create or replace function public.get_results(p_voter_id int, p_start_date date)
+-- Classement, uniquement pour qui a déjà voté. Votes des comptes de test exclus.
+create or replace function public.get_results(p_email text, p_start_date date)
 returns jsonb
 language plpgsql volatile security definer set search_path = '' as
 $$
 declare
   ip inet := private.client_ip();
-  real_start date;
+  voter int := private.voter_by_email(p_email);
+  err text;
   ranking jsonb;
 begin
-  if private.is_rate_limited(p_voter_id, ip) then
-    return jsonb_build_object('ok', false, 'error', 'rate_limited');
+  err := private.check_identity(voter, p_start_date, p_email, ip);
+  if err is not null then
+    return jsonb_build_object('ok', false, 'error', err);
   end if;
-  select e.start_date into real_start from public.employees e where e.id = p_voter_id;
-  if real_start is null or p_start_date is null or real_start <> p_start_date then
-    insert into public.vote_attempts (voter_id, ip, created_at) values (p_voter_id, ip, private.now_());
-    return jsonb_build_object('ok', false, 'error', 'invalid');
-  end if;
-  if not exists (select 1 from public.votes v where v.voter_id = p_voter_id) then
+  if not exists (select 1 from public.votes v where v.voter_id = voter) then
     return jsonb_build_object('ok', false, 'error', 'not_voted');
   end if;
 
   with counts as (
-    select v.candidate_id, count(*)::int as n from public.votes v group by v.candidate_id
+    select v.candidate_id, count(*)::int as n from private.counted_votes() v group by v.candidate_id
   ), ranked as (
     select e, c.n,
            rank() over (order by c.n desc) as rnk,
@@ -335,8 +361,8 @@ begin
     'ok', true,
     'closed', private.now_() >= private.vote_deadline(),
     'server_now', private.now_(),
-    'total_votes', (select count(*) from public.votes),
-    'my_candidate_id', (select v.candidate_id from public.votes v where v.voter_id = p_voter_id),
+    'total_votes', (select count(*) from private.counted_votes()),
+    'my_candidate_id', (select v.candidate_id from public.votes v where v.voter_id = voter),
     'podium', coalesce((select jsonb_agg(x) from jsonb_array_elements(ranking) with ordinality t(x, i) where i <= 3), '[]'::jsonb),
     'others', coalesce((select jsonb_agg(x) from jsonb_array_elements(ranking) with ordinality t(x, i) where i > 3), '[]'::jsonb)
   );
@@ -344,19 +370,29 @@ end
 $$;
 
 -- -----------------------------------------------------------------------------
+-- Compte de test (steve.jobs@dougs.fr, arrivée 01/1970) : permet de tester le
+-- parcours complet en prod. Absent de la recherche, son vote n'est compté nulle part.
+-- -----------------------------------------------------------------------------
+insert into public.employees (id, first_name, last_name, department, avatar, start_date, email, is_test)
+values (-1970, 'Steve', 'Jobs', 'Compte de test', null, '1970-01-01', 'steve.jobs@dougs.fr', true)
+on conflict (id) do update set
+  first_name = excluded.first_name, last_name = excluded.last_name, department = excluded.department,
+  start_date = excluded.start_date, email = excluded.email, is_test = true;
+
+-- -----------------------------------------------------------------------------
 -- Droits d'exécution : uniquement les RPC publiques, rien dans private.
 -- -----------------------------------------------------------------------------
 revoke all on all functions in schema private from public, anon, authenticated;
 revoke all on function public.get_status()                                  from public;
 revoke all on function public.search_employees(text)                        from public;
-revoke all on function public.identify(int, date, text)                     from public;
-revoke all on function public.cast_vote(int, date, text, int, text)         from public;
-revoke all on function public.get_results(int, date)                        from public;
+revoke all on function public.identify(text, date)                          from public;
+revoke all on function public.cast_vote(text, date, int, text)              from public;
+revoke all on function public.get_results(text, date)                       from public;
 grant execute on function public.get_status()                               to anon, authenticated;
 grant execute on function public.search_employees(text)                     to anon, authenticated;
-grant execute on function public.identify(int, date, text)                  to anon, authenticated;
-grant execute on function public.cast_vote(int, date, text, int, text)      to anon, authenticated;
-grant execute on function public.get_results(int, date)                     to anon, authenticated;
+grant execute on function public.identify(text, date)                       to anon, authenticated;
+grant execute on function public.cast_vote(text, date, int, text)           to anon, authenticated;
+grant execute on function public.get_results(text, date)                    to anon, authenticated;
 
 -- Demande à PostgREST de recharger son cache de schéma.
 notify pgrst, 'reload schema';

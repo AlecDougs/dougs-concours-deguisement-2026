@@ -20,13 +20,13 @@ create function pg_temp.as_ip(ip text) returns void language sql as $$
 $$;
 
 -- Jeu de données isolé (ids négatifs, jamais utilisés par Lucca)
-insert into public.employees (id, first_name, last_name, department, avatar, start_date) values
-  (-1, 'Zoé',     'Testé',    'QA',   'data:image/jpeg;base64,AAA', '2020-01-15'),
-  (-2, 'Hélène',  'Ëssai',    'QA',   null,                         '2021-06-01'),
-  (-3, 'Bruce',   'Wayne',    'Tech', null,                         '2019-03-03'),
-  (-4, 'Diana',   'Prince',   'Tech', null,                         '2018-04-04'),
-  (-5, 'Clark',   'Kent',     'Tech', null,                         '2017-05-05'),
-  (-6, 'Peter',   'Parker',   'Tech', null,                         '2016-06-06');
+insert into public.employees (id, first_name, last_name, department, avatar, start_date, email) values
+  (-1, 'Zoé',     'Testé',    'QA',   'data:image/jpeg;base64,AAA', '2020-01-15', 'zoe.teste@dougs.fr'),
+  (-2, 'Hélène',  'Ëssai',    'QA',   null,                         '2021-06-01', 'helene.essai@dougs.fr'),
+  (-3, 'Bruce',   'Wayne',    'Tech', null,                         '2019-03-03', 'bruce.wayne@dougs.fr'),
+  (-4, 'Diana',   'Prince',   'Tech', null,                         '2018-04-04', 'diana.prince@dougs.fr'),
+  (-5, 'Clark',   'Kent',     'Tech', null,                         '2017-05-05', 'clark.kent@dougs.fr'),
+  (-6, 'Peter',   'Parker',   'Tech', null,                         '2016-06-06', 'peter.parker@dougs.fr');
 
 -- ---------------------------------------------------------------- recherche
 select pg_temp.as_ip('10.0.0.1');
@@ -42,44 +42,52 @@ select pg_temp.check(
   not exists (select 1 from information_schema.routines r
               join information_schema.parameters p on p.specific_name = r.specific_name
               where r.routine_schema = 'public' and r.routine_name = 'search_employees'
-                and p.parameter_name = 'start_date'),
-  'search_employees ne renvoie jamais start_date');
+                and p.parameter_name in ('start_date', 'email')),
+  'search_employees ne renvoie jamais start_date ni email');
+select pg_temp.check((select count(*) from public.search_employees('steve jobs')) = 0,
+  'le compte de test n''apparaît pas dans la recherche');
 
--- ---------------------------------------------------------------- identification
-select pg_temp.check((public.identify(-1, '2020-01-15', 'zoe.teste@dougs.fr') ->> 'ok')::boolean,
-  'identification correcte acceptée');
-select pg_temp.check((public.identify(-1, '2020-01-15', 'zoe@gmail.com') ->> 'error') = 'invalid',
+-- ---------------------------------------------------------------- identification (email + mois/année)
+select pg_temp.check((public.identify('zoe.teste@dougs.fr', '2020-01-15') ->> 'ok')::boolean,
+  'identification correcte acceptée (date exacte)');
+select pg_temp.check((public.identify('Zoe.Teste@DOUGS.fr', '2020-01-01') ->> 'ok')::boolean,
+  'identification par mois/année seulement (jour ignoré, casse ignorée)');
+select pg_temp.check((public.identify('zoe.teste@dougs.fr', '2020-01-01') -> 'voter' ->> 'id')::int = -1,
+  'identify renvoie le votant');
+select pg_temp.check((public.identify('zoe.teste@gmail.com', '2020-01-01') ->> 'error') = 'invalid',
   'email hors @dougs.fr refusé');
 select pg_temp.check(private.normalize_email('  Zoe.Teste+costume@DOUGS.fr ') = 'zoe.teste@dougs.fr',
   'email normalisé (minuscules, sans +tag, sans espaces)');
-select pg_temp.check((public.identify(-1, '2020-01-16', 'zoe.teste@dougs.fr') ->> 'error') = 'invalid',
-  'mauvaise date => erreur générique « invalid »');
-select pg_temp.check((public.identify(-999999, '2020-01-15', 'x@dougs.fr') ->> 'error') = 'invalid',
-  'personne inconnue => même erreur générique');
+select pg_temp.check((public.identify('zoe.teste@dougs.fr', '2020-02-01') ->> 'error') = 'invalid',
+  'mauvais mois => erreur générique « invalid »');
+select pg_temp.check((public.identify('zoe.teste@dougs.fr', '2021-01-01') ->> 'error') = 'invalid',
+  'mauvaise année => erreur générique « invalid »');
+select pg_temp.check((public.identify('inconnu.total@dougs.fr', '2020-01-01') ->> 'error') = 'invalid',
+  'email inconnu => même erreur générique');
 
 -- ---------------------------------------------------------------- résultats avant vote
 select pg_temp.as_ip('10.0.0.2');
-select pg_temp.check((public.get_results(-2, '2021-06-01') ->> 'error') = 'not_voted',
+select pg_temp.check((public.get_results('helene.essai@dougs.fr', '2021-06-01') ->> 'error') = 'not_voted',
   'résultats refusés avant d''avoir voté');
-select pg_temp.check((public.get_results(-2, '2021-06-01')) ? 'podium' = false,
+select pg_temp.check((public.get_results('helene.essai@dougs.fr', '2021-06-01')) ? 'podium' = false,
   'aucun classement renvoyé avant d''avoir voté');
 
 -- ---------------------------------------------------------------- vote pour soi
-select pg_temp.check((public.cast_vote(-2, '2021-06-01', 'helene@dougs.fr', -2, 'dev') ->> 'error') = 'self_vote',
+select pg_temp.check((public.cast_vote('helene.essai@dougs.fr', '2021-06-01', -2, 'dev') ->> 'error') = 'self_vote',
   'vote pour soi-même refusé');
 
 -- ---------------------------------------------------------------- vote valide puis double vote
-select pg_temp.check((public.cast_vote(-2, '2021-06-01', 'Helene+test@dougs.fr', -3, 'dev-a') ->> 'ok')::boolean,
+select pg_temp.check((public.cast_vote('Helene.Essai+test@dougs.fr', '2021-06-15', -3, 'dev-a') ->> 'ok')::boolean,
   'premier vote accepté');
-select pg_temp.check((select email from public.votes where voter_id = -2) = 'helene@dougs.fr',
+select pg_temp.check((select email from public.votes where voter_id = -2) = 'helene.essai@dougs.fr',
   'email stocké normalisé');
 select pg_temp.check((select ip from public.votes where voter_id = -2) = '10.0.0.2'::inet,
   'IP client stockée (premier x-forwarded-for)');
-select pg_temp.check((public.cast_vote(-2, '2021-06-01', 'helene@dougs.fr', -4, 'dev-b') ->> 'error') = 'already_voted',
+select pg_temp.check((public.cast_vote('helene.essai@dougs.fr', '2021-06-01', -4, 'dev-b') ->> 'error') = 'already_voted',
   'double vote refusé (autre navigateur, autre candidat)');
 select pg_temp.check((select candidate_id from public.votes where voter_id = -2) = -3,
   'le premier vote n''est pas modifié');
-select pg_temp.check((public.identify(-2, '2021-06-01', 'helene@dougs.fr') ->> 'has_voted')::boolean,
+select pg_temp.check((public.identify('helene.essai@dougs.fr', '2021-06-01') ->> 'has_voted')::boolean,
   'identify signale « déjà voté »');
 
 -- contrainte en base, même sans passer par la RPC
@@ -91,48 +99,65 @@ end $$;
 
 -- ---------------------------------------------------------------- résultats après vote
 select pg_temp.as_ip('10.0.0.3');
-select public.cast_vote(-4, '2018-04-04', 'diana@dougs.fr', -3, 'dev-c');
-select public.cast_vote(-5, '2017-05-05', 'clark@dougs.fr', -1, 'dev-d');
-select pg_temp.check((public.get_results(-2, '2021-06-01') ->> 'ok')::boolean,
+select public.cast_vote('diana.prince@dougs.fr', '2018-04-01', -3, 'dev-c');
+select public.cast_vote('clark.kent@dougs.fr', '2017-05-01', -1, 'dev-d');
+select pg_temp.check((public.get_results('helene.essai@dougs.fr', '2021-06-01') ->> 'ok')::boolean,
   'résultats visibles après avoir voté');
-select pg_temp.check((public.get_results(-2, '2021-06-01') -> 'podium' -> 0 ->> 'id')::int = -3,
+select pg_temp.check((public.get_results('helene.essai@dougs.fr', '2021-06-01') -> 'podium' -> 0 ->> 'id')::int = -3,
   'le candidat le plus voté est premier du podium');
-select pg_temp.check((public.get_results(-2, '2021-06-01') -> 'podium' -> 0 ->> 'votes')::int >= 2,
+select pg_temp.check((public.get_results('helene.essai@dougs.fr', '2021-06-01') -> 'podium' -> 0 ->> 'votes')::int >= 2,
   'nombre de votes renvoyé');
-select pg_temp.check(position('start_date' in public.get_results(-2, '2021-06-01')::text) = 0,
+select pg_temp.check(position('start_date' in public.get_results('helene.essai@dougs.fr', '2021-06-01')::text) = 0,
   'get_results ne divulgue pas start_date');
-select pg_temp.check((public.get_results(-2, '2000-01-01') ->> 'error') = 'invalid',
-  'résultats refusés avec une mauvaise date');
+select pg_temp.check(position('@dougs.fr' in public.get_results('helene.essai@dougs.fr', '2021-06-01')::text) = 0,
+  'get_results ne divulgue pas les emails');
+select pg_temp.check((public.get_results('helene.essai@dougs.fr', '2000-01-01') ->> 'error') = 'invalid',
+  'résultats refusés avec un mauvais mois');
 
--- ---------------------------------------------------------------- rate-limit par voter_id
+-- ---------------------------------------------------------------- compte de test (Steve Jobs)
+select pg_temp.as_ip('10.0.0.4');
+select pg_temp.check((public.identify('steve.jobs@dougs.fr', '1970-01-01') ->> 'ok')::boolean,
+  'compte de test : steve.jobs@dougs.fr + 01/1970 accepté');
+select pg_temp.check((public.cast_vote('zoe.teste@dougs.fr', '2020-01-01', -1970, 'x') ->> 'error') = 'invalid_candidate',
+  'compte de test : impossible de voter pour lui');
+select pg_temp.check((public.cast_vote('steve.jobs@dougs.fr', '1970-01-01', -5, 'test') ->> 'ok')::boolean,
+  'compte de test : peut voter');
+select pg_temp.check(position('"Kent"' in public.get_results('steve.jobs@dougs.fr', '1970-01-01')::text) = 0,
+  'compte de test : son vote n''apparaît pas dans le classement');
+select pg_temp.check((public.get_results('steve.jobs@dougs.fr', '1970-01-01') ->> 'total_votes')::int = 3,
+  'compte de test : son vote n''est pas compté dans le total');
+select pg_temp.check((public.get_status() ->> 'votes')::int = 3,
+  'compte de test : son vote n''est pas compté dans le compteur public');
+
+-- ---------------------------------------------------------------- rate-limit par votant
 select pg_temp.as_ip('10.0.1.1');
-select public.identify(-6, '1999-01-01', 'peter@dougs.fr');
+select public.identify('peter.parker@dougs.fr', '1999-01-01');
 select pg_temp.as_ip('10.0.1.2');
-select public.identify(-6, '1999-01-02', 'peter@dougs.fr');
+select public.identify('peter.parker@dougs.fr', '1999-02-01');
 select pg_temp.as_ip('10.0.1.3');
-select public.identify(-6, '1999-01-03', 'peter@dougs.fr');
+select public.identify('peter.parker@dougs.fr', '1999-03-01');
 select pg_temp.as_ip('10.0.1.4');
-select public.identify(-6, '1999-01-04', 'peter@dougs.fr');
+select public.identify('peter.parker@dougs.fr', '1999-04-01');
 select pg_temp.as_ip('10.0.1.5');
-select pg_temp.check((public.identify(-6, '1999-01-05', 'peter@dougs.fr') ->> 'error') = 'invalid',
+select pg_temp.check((public.identify('peter.parker@dougs.fr', '1999-05-01') ->> 'error') = 'invalid',
   '5e échec encore « invalid »');
 select pg_temp.as_ip('10.0.1.6');
-select pg_temp.check((public.cast_vote(-6, '2016-06-06', 'peter@dougs.fr', -1, 'x') ->> 'error') = 'rate_limited',
-  'après 5 échecs sur un voter_id, même la bonne date est bloquée (pas d''oracle)');
+select pg_temp.check((public.cast_vote('peter.parker@dougs.fr', '2016-06-01', -1, 'x') ->> 'error') = 'rate_limited',
+  'après 5 échecs sur un votant, même le bon mois est bloqué (pas d''oracle)');
 select pg_temp.check(not exists (select 1 from public.votes where voter_id = -6),
   'aucun vote enregistré pendant le blocage');
 
 -- ---------------------------------------------------------------- rate-limit par IP
 select pg_temp.as_ip('10.0.2.1');
-select public.identify(-1, '1990-01-01', 'zoe@dougs.fr');
-select public.identify(-3, '1990-01-01', 'bruce@dougs.fr');
-select public.identify(-4, '1990-01-01', 'diana@dougs.fr');
-select public.identify(-5, '1990-01-01', 'clark@dougs.fr');
-select public.identify(-1, '1990-01-02', 'zoe@dougs.fr');
-select pg_temp.check((public.identify(-3, '2019-03-03', 'bruce@dougs.fr') ->> 'error') = 'rate_limited',
-  'après 5 échecs depuis une IP, cette IP est bloquée');
+select public.identify('zoe.teste@dougs.fr', '1990-01-01');
+select public.identify('bruce.wayne@dougs.fr', '1990-01-01');
+select public.identify('diana.prince@dougs.fr', '1990-01-01');
+select public.identify('inconnu@dougs.fr', '1990-01-01');
+select public.identify('zoe.teste@dougs.fr', '1990-02-01');
+select pg_temp.check((public.identify('bruce.wayne@dougs.fr', '2019-03-01') ->> 'error') = 'rate_limited',
+  'après 5 échecs depuis une IP (emails inconnus compris), cette IP est bloquée');
 select pg_temp.as_ip('10.0.2.2');
-select pg_temp.check((public.identify(-3, '2019-03-03', 'bruce@dougs.fr') ->> 'ok')::boolean,
+select pg_temp.check((public.identify('bruce.wayne@dougs.fr', '2019-03-01') ->> 'ok')::boolean,
   'une autre IP n''est pas bloquée');
 
 -- ---------------------------------------------------------------- droits anon
@@ -167,16 +192,16 @@ reset role;
 create or replace function private.now_() returns timestamptz
 language sql stable set search_path = '' as $$ select timestamptz '2026-11-27 00:00:01+01' $$;
 select pg_temp.as_ip('10.0.4.1');
-select pg_temp.check((public.cast_vote(-1, '2020-01-15', 'zoe@dougs.fr', -3, 'late') ->> 'error') = 'closed',
+select pg_temp.check((public.cast_vote('zoe.teste@dougs.fr', '2020-01-15', -3, 'late') ->> 'error') = 'closed',
   'vote après clôture (27/11 00:00:01 Paris) refusé');
 select pg_temp.check(not exists (select 1 from public.votes where voter_id = -1),
   'aucun vote enregistré après clôture');
-select pg_temp.check((public.get_results(-2, '2021-06-01') ->> 'closed')::boolean,
+select pg_temp.check((public.get_results('helene.essai@dougs.fr', '2021-06-01') ->> 'closed')::boolean,
   'résultats marqués finaux après clôture');
 
 create or replace function private.now_() returns timestamptz
 language sql stable set search_path = '' as $$ select timestamptz '2026-11-26 23:59:59+01' $$;
-select pg_temp.check((public.cast_vote(-1, '2020-01-15', 'zoe@dougs.fr', -3, 'last') ->> 'ok')::boolean,
+select pg_temp.check((public.cast_vote('zoe.teste@dougs.fr', '2020-01-15', -3, 'last') ->> 'ok')::boolean,
   'vote à 23:59:59 le 26/11 encore accepté');
 
 rollback;

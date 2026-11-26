@@ -168,21 +168,6 @@ main { flex: 1; padding: var(--s-12) var(--s-12) var(--s-24); outline: none; }
 .lcd-label { font-size: 1.125rem; }
 .lcd-time { font-size: 2.6rem; line-height: 1; letter-spacing: 0.04em; }
 .lcd-small { font-size: 1rem; opacity: 0.8; }
-.snake { width: 100%; image-rendering: pixelated; touch-action: none; }
-.nokia-keys { margin-top: var(--s-12); display: grid; gap: var(--s-8); }
-.nokia-pad { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-areas: ". up ." "left . right" ". down ."; gap: var(--s-4); }
-.nokia-pad [data-dir="up"] { grid-area: up; }
-.nokia-pad [data-dir="left"] { grid-area: left; }
-.nokia-pad [data-dir="right"] { grid-area: right; }
-.nokia-pad [data-dir="down"] { grid-area: down; }
-.nokia-key {
-  min-height: 44px; border: 0; border-radius: 22px;
-  background: var(--gray-300); color: var(--primary-700);
-  font: 1.25rem/1 var(--pixel);
-  box-shadow: inset 0 -3px 0 var(--gray-325);
-  touch-action: manipulation;
-}
-.nokia-key:active { transform: translateY(2px); box-shadow: none; }
 .boyard { text-align: center; font-size: 0.875rem; color: var(--primary-700); background: var(--orange-100); border: 1px dashed var(--orange-500); padding: var(--s-8); border-radius: var(--radius-button); }
 .cta { margin: var(--s-8) 0 var(--s-12); min-height: 52px; font-size: 1rem; box-shadow: 0 4px 0 var(--primary-700); }
 .cta:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--primary-700); }

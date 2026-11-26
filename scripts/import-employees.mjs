@@ -48,10 +48,13 @@ for (const e of raw) {
     department: e.department?.name ?? e.department ?? null,
     avatar,
     start_date: start,
+    email: typeof e.email === 'string' && /@dougs\.fr$/i.test(e.email.trim()) ? e.email.trim().toLowerCase() : null,
   });
 }
 
-console.log(`${rows.length} personnes valides, ${skipped.length} ignorées, ${rows.filter((r) => r.avatar).length} avec photo.`);
+console.log(`${rows.length} personnes valides, ${skipped.length} ignorées, ${rows.filter((r) => r.avatar).length} avec photo, ${rows.filter((r) => r.email).length} avec email.`);
+const noEmail = rows.filter((r) => !r.email);
+if (noEmail.length) console.log(`⚠️  ${noEmail.length} personne(s) sans email @dougs.fr : elles ne pourront pas voter (ids ${noEmail.map((r) => r.id).join(', ')})`);
 skipped.forEach((s) => console.log(`  ignoré : ${s}`));
 const odd = rows.filter((r) => r.start_date < '1990-01-01');
 if (odd.length) console.log(`⚠️  ${odd.length} date(s) d'arrivée suspecte(s) (< 1990) : ids ${odd.map((r) => r.id).join(', ')}`);
@@ -66,15 +69,16 @@ try {
   for (let i = 0; i < rows.length; i += BATCH) {
     const chunk = rows.slice(i, i + BATCH);
     await client.query(
-      `insert into public.employees (id, first_name, last_name, department, avatar, start_date)
+      `insert into public.employees (id, first_name, last_name, department, avatar, start_date, email)
        select * from jsonb_to_recordset($1::jsonb)
-         as t(id int, first_name text, last_name text, department text, avatar text, start_date date)
+         as t(id int, first_name text, last_name text, department text, avatar text, start_date date, email text)
        on conflict (id) do update set
          first_name = excluded.first_name,
          last_name  = excluded.last_name,
          department = excluded.department,
          avatar     = excluded.avatar,
-         start_date = excluded.start_date`,
+         start_date = excluded.start_date,
+         email      = excluded.email`,
       [JSON.stringify(chunk)],
     );
   }
@@ -82,13 +86,14 @@ try {
     const { rowCount } = await client.query(
       `delete from public.employees e
        where not (e.id = any($1::int[]))
+         and not e.is_test
          and not exists (select 1 from public.votes v where v.voter_id = e.id or v.candidate_id = e.id)`,
       [rows.map((r) => r.id)],
     );
     console.log(`${rowCount} personne(s) supprimée(s) (--prune).`);
   }
   await client.query('commit');
-  const { rows: [{ n }] } = await client.query('select count(*)::int as n from public.employees');
+  const { rows: [{ n }] } = await client.query('select count(*)::int as n from public.employees where not is_test');
   console.log(`✅ Import terminé : ${n} personnes en base.`);
 } catch (err) {
   await client.query('rollback');
