@@ -137,6 +137,22 @@ select pg_temp.check((public.get_results('steve.jobs@dougs.fr', '1970-01-01') ->
 select pg_temp.check((public.get_status() ->> 'votes')::int = 3,
   'compte de test : son vote n''est pas compté dans le compteur public');
 
+-- ---------------------------------------------------------------- transfert Dougs Group (contrat au 01/05/2026)
+insert into public.employees (id, first_name, last_name, department, avatar, start_date, email) values
+  (-7, 'Rudy', 'Transfert', 'SG', null, '2026-05-01', 'rudy.transfert@dougs.fr'),
+  (-8, 'Nina', 'Mai',       'SG', null, '2026-05-18', 'nina.mai@dougs.fr');
+select pg_temp.as_ip('10.0.5.1');
+select pg_temp.check((public.identify('rudy.transfert@dougs.fr', '2024-06-01') ->> 'ok')::boolean,
+  'transfert : un mois antérieur (06/2024) est accepté');
+select pg_temp.check((public.identify('rudy.transfert@dougs.fr', '2026-05-01') ->> 'ok')::boolean,
+  'transfert : 05/2026 est accepté');
+select pg_temp.check((public.identify('rudy.transfert@dougs.fr', '2026-06-01') ->> 'error') = 'invalid',
+  'transfert : un mois postérieur (06/2026) est refusé');
+select pg_temp.check((public.identify('nina.mai@dougs.fr', '2024-06-01') ->> 'error') = 'invalid',
+  'arrivée réelle en mai 2026 (hors 01/05) : la règle stricte s''applique');
+select pg_temp.check((public.identify('nina.mai@dougs.fr', '2026-05-01') ->> 'ok')::boolean,
+  'arrivée réelle en mai 2026 : 05/2026 accepté');
+
 -- ---------------------------------------------------------------- rate-limit par votant
 select pg_temp.as_ip('10.0.1.1');
 select public.identify('peter.parker@dougs.fr', '1999-01-01');

@@ -152,6 +152,10 @@ $$;
 -- Les échecs sont journalisés dans vote_attempts. Les fonctions appelantes
 -- RENVOIENT l'erreur (pas de RAISE) pour que l'INSERT de journalisation ne soit
 -- pas annulé par un rollback.
+-- Date des contrats créés par le transfert d'entité juridique vers Dougs Group.
+create or replace function private.transfer_date() returns date
+language sql immutable set search_path = '' as $$ select date '2026-05-01' $$;
+
 create or replace function private.check_identity(p_voter_id int, p_start_date date, p_email text, p_ip inet)
 returns text
 language plpgsql volatile set search_path = '' as
@@ -170,9 +174,15 @@ begin
     return 'rate_limited';
   end if;
 
+  -- Mois/année d'arrivée identiques. Exception : un contrat au 01/05/2026 est le
+  -- transfert vers Dougs Group, pas l'arrivée réelle (inconnue dans Lucca) : on
+  -- accepte alors tout mois jusqu'à 05/2026 inclus.
   select e.start_date into real_start from public.employees e where e.id = p_voter_id;
   if real_start is null or p_start_date is null
-     or date_trunc('month', real_start) <> date_trunc('month', p_start_date) then
+     or (real_start = private.transfer_date()
+           and date_trunc('month', p_start_date) > date_trunc('month', real_start))
+     or (real_start <> private.transfer_date()
+           and date_trunc('month', real_start) <> date_trunc('month', p_start_date)) then
     insert into public.vote_attempts (voter_id, ip, created_at) values (p_voter_id, p_ip, private.now_());
     return 'invalid';
   end if;

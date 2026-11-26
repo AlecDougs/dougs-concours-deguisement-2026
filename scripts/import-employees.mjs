@@ -4,7 +4,8 @@
 //   DATABASE_CONNECTION_STRING='postgresql://…' node scripts/import-employees.mjs ./employees.json [--prune] [--dry-run]
 //
 // - Upsert par id (relançable autant de fois que nécessaire).
-// - Accepte les deux formats d'export : { start } ou { startDate }.
+// - Date d'arrivée : firstStartDate ou seniorityDate (première arrivée) en priorité,
+//   sinon start / startDate / dtContractStart (contrat en cours).
 // - --prune supprime les personnes absentes du fichier (sauf si elles ont voté
 //   ou reçu un vote : on ne casse jamais un vote existant).
 // - employees.json contient des données RH : il est dans .gitignore, ne le
@@ -34,7 +35,9 @@ if (!Array.isArray(raw)) throw new Error('employees.json doit être un tableau')
 const rows = [];
 const skipped = [];
 for (const e of raw) {
-  const start = String(e.start ?? e.startDate ?? e.dtContractStart ?? '').slice(0, 10);
+  // Première date d'arrivée en priorité (ancienneté), pas la date du contrat en cours :
+  // un changement d'entité juridique crée un nouveau contrat sans changer l'arrivée.
+  const start = String(e.firstStartDate ?? e.seniorityDate ?? e.start ?? e.startDate ?? e.dtContractStart ?? '').slice(0, 10);
   const id = Number(e.id);
   if (!Number.isInteger(id) || !e.firstName || !e.lastName || !/^\d{4}-\d{2}-\d{2}$/.test(start)) {
     skipped.push(`${e.id} ${e.firstName ?? ''} ${e.lastName ?? ''} (id/nom/date manquant)`);
