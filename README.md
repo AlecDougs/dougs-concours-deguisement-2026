@@ -53,7 +53,7 @@ Seule la clé anon/publishable est dans le front. Le workflow refuse de publier 
 
 ## Compte de test
 
-`steve.jobs@dougs.fr` + `01/1970` (id -1970, `is_test = true`, créé par la migration) permet de tester tout le parcours en prod : il n'apparaît pas dans la recherche, on ne peut pas voter pour lui et son vote n'est compté ni dans le classement ni dans le compteur. Pour rejouer le test : `delete from public.votes where voter_id = -1970;`
+`steve.jobs@dougs.fr` + `01/1970` (id -1970, `is_test = true`, créé par la migration) permet de tester tout le parcours en prod : il n’apparaît pas dans la recherche, on ne peut pas voter pour lui, il voit le classement sans voter (bouton « Voir le classement ») et son vote n’est compté ni dans le classement ni dans le compteur. Pour rejouer le test : `delete from public.votes where voter_id = -1970;`
 
 ## ⚠️ Limite connue : la date d'arrivée n'est pas un secret fort
 

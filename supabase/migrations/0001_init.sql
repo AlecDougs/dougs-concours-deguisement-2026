@@ -274,6 +274,7 @@ begin
     'ok', true,
     'voter', private.employee_json(me, true),
     'has_voted', exists (select 1 from public.votes v where v.voter_id = voter),
+    'is_test', me.is_test,
     'closed', private.now_() >= private.vote_deadline()
   );
 end
@@ -324,7 +325,8 @@ begin
 end
 $$;
 
--- Classement, uniquement pour qui a déjà voté. Votes des comptes de test exclus.
+-- Classement, uniquement pour qui a déjà voté (ou pour un compte de test, sans
+-- obligation de voter). Votes des comptes de test exclus.
 create or replace function public.get_results(p_email text, p_start_date date)
 returns jsonb
 language plpgsql volatile security definer set search_path = '' as
@@ -339,7 +341,8 @@ begin
   if err is not null then
     return jsonb_build_object('ok', false, 'error', err);
   end if;
-  if not exists (select 1 from public.votes v where v.voter_id = voter) then
+  if not exists (select 1 from public.votes v where v.voter_id = voter)
+     and not exists (select 1 from public.employees e where e.id = voter and e.is_test) then
     return jsonb_build_object('ok', false, 'error', 'not_voted');
   end if;
 

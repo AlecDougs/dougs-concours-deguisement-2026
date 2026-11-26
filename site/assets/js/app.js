@@ -45,6 +45,9 @@ function show(name) {
   state.screen = name;
   document.querySelectorAll('[data-screen]').forEach((s) => { s.hidden = s.dataset.screen !== name; });
   if (name !== 'results') stopPolling();
+  const testOnly = Boolean(state.identity?.is_test);
+  $('#test-see-results').hidden = !testOnly;
+  $('#test-back-to-vote').hidden = !(testOnly && !state.identity?.has_voted && !isClosed());
   window.scrollTo({ top: 0 });
   const heading = document.querySelector(`[data-screen="${name}"] h1, [data-screen="${name}"] h2`);
   if (heading) { heading.setAttribute('tabindex', '-1'); heading.focus({ preventScroll: true }); }
@@ -180,7 +183,7 @@ $('#identify-form').addEventListener('submit', async (e) => {
   try {
     const res = await withModem(api.identify(email, date));
     if (!res.ok) { identifyError(res.error); return; }
-    state.identity = { ...state.identity, voter_id: res.voter.id, start_date: date, email, voter: res.voter, has_voted: res.has_voted };
+    state.identity = { ...state.identity, voter_id: res.voter.id, start_date: date, email, voter: res.voter, has_voted: res.has_voted, is_test: Boolean(res.is_test) };
     await saveIdentity(state.identity);
     afterIdentified();
   } catch {
@@ -317,7 +320,10 @@ function renderResults(res) {
   const banner = $('#results-banner');
   const mine = [...res.podium, ...res.others].find((p) => p.id === res.my_candidate_id);
   banner.className = `panel-info ${res.closed ? 'warning' : 'success'}`;
-  banner.innerHTML = res.closed
+  if (state.identity?.is_test && !res.my_candidate_id) {
+    banner.className = 'panel-info warning';
+    banner.innerHTML = `🧪 <span class="bold">Compte de test.</span> Classement ${res.closed ? 'final' : 'provisoire'}, visible sans voter. Ton vote ne serait pas compté.`;
+  } else banner.innerHTML = res.closed
     ? `🏁 <span class="bold">Résultats finaux.</span> Le vote est clos, ${res.total_votes} votes au compteur.`
     : `✅ <span class="bold">A voté&nbsp;!</span> ${mine ? `Ton vote pour ${esc(fullName(mine))} est enregistré.` : 'Ton vote est enregistré.'} Classement provisoire.`;
 
@@ -373,6 +379,10 @@ function renderResults(res) {
   });
 }
 
+// Compte de test : classement accessible sans voter (son vote n'est jamais compté).
+$('#test-see-results').addEventListener('click', () => { show('results'); refreshResults(); });
+$('#test-back-to-vote').addEventListener('click', () => { candCombo.reset(); show('vote'); });
+
 // ------------------------------------------------------------------ Accueil
 $('#cta-start').addEventListener('click', () => {
   if (state.identity?.voter_id && state.identity.voter) { afterIdentified(); return; }
@@ -413,7 +423,7 @@ async function boot() {
     try {
       const res = await api.identify(identity.email, identity.start_date);
       if (res.ok) {
-        state.identity = { ...identity, voter: res.voter, has_voted: res.has_voted || identity.has_voted };
+        state.identity = { ...identity, voter: res.voter, has_voted: res.has_voted || identity.has_voted, is_test: Boolean(res.is_test) };
         await saveIdentity(state.identity);
         afterIdentified();
         return;

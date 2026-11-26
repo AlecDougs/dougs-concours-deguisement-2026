@@ -118,6 +118,14 @@ select pg_temp.check((public.get_results('helene.essai@dougs.fr', '2000-01-01') 
 select pg_temp.as_ip('10.0.0.4');
 select pg_temp.check((public.identify('steve.jobs@dougs.fr', '1970-01-01') ->> 'ok')::boolean,
   'compte de test : steve.jobs@dougs.fr + 01/1970 accepté');
+select pg_temp.check((public.identify('steve.jobs@dougs.fr', '1970-01-01') ->> 'is_test')::boolean,
+  'compte de test : identify le signale (is_test)');
+select pg_temp.check(not (public.identify('zoe.teste@dougs.fr', '2020-01-01') ->> 'is_test')::boolean,
+  'compte normal : is_test = false');
+select pg_temp.check((public.get_results('steve.jobs@dougs.fr', '1970-01-01') ->> 'ok')::boolean,
+  'compte de test : classement visible sans avoir voté');
+select pg_temp.check((public.get_results('steve.jobs@dougs.fr', '1970-01-01') ->> 'my_candidate_id') is null,
+  'compte de test : aucun vote à lui avant de voter');
 select pg_temp.check((public.cast_vote('zoe.teste@dougs.fr', '2020-01-01', -1970, 'x') ->> 'error') = 'invalid_candidate',
   'compte de test : impossible de voter pour lui');
 select pg_temp.check((public.cast_vote('steve.jobs@dougs.fr', '1970-01-01', -5, 'test') ->> 'ok')::boolean,
