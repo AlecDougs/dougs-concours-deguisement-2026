@@ -152,6 +152,19 @@ select pg_temp.check((public.identify('nina.mai@dougs.fr', '2024-06-01') ->> 'er
   'arrivée réelle en mai 2026 (hors 01/05) : la règle stricte s''applique');
 select pg_temp.check((public.identify('nina.mai@dougs.fr', '2026-05-01') ->> 'ok')::boolean,
   'arrivée réelle en mai 2026 : 05/2026 accepté');
+update public.employees set slack_start_date = '2024-06-12' where id = -7;
+select pg_temp.as_ip('10.0.5.2');
+select pg_temp.check((public.identify('rudy.transfert@dougs.fr', '2024-06-01') ->> 'ok')::boolean,
+  'transfert + Slack : le mois du premier message est accepté');
+select pg_temp.check((public.identify('rudy.transfert@dougs.fr', '2024-04-01') ->> 'ok')::boolean,
+  'transfert + Slack : jusqu''à 2 mois avant le premier message accepté');
+select pg_temp.check((public.identify('rudy.transfert@dougs.fr', '2024-03-01') ->> 'error') = 'invalid',
+  'transfert + Slack : 3 mois avant le premier message refusé');
+select pg_temp.check((public.identify('rudy.transfert@dougs.fr', '2024-07-01') ->> 'error') = 'invalid',
+  'transfert + Slack : après le premier message refusé');
+select pg_temp.as_ip('10.0.5.3');
+select pg_temp.check((public.identify('rudy.transfert@dougs.fr', '2026-05-01') ->> 'error') = 'invalid',
+  'transfert + Slack : 05/2026 n''est plus accepté par défaut');
 
 -- ---------------------------------------------------------------- rate-limit par votant
 select pg_temp.as_ip('10.0.1.1');

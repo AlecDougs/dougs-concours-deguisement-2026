@@ -27,6 +27,9 @@ alter table public.employees add column if not exists email   text;
 -- Compte de test : exclu de la recherche, des candidats, des résultats et du compteur.
 alter table public.employees add column if not exists is_test boolean not null default false;
 create unique index if not exists employees_email_uq on public.employees (email);
+-- Date du premier message Slack : arrivée approximative des personnes transférées
+-- (contrat Lucca au 01/05/2026). Jamais écrasée par l'import Lucca.
+alter table public.employees add column if not exists slack_start_date date;
 
 create table if not exists public.votes (
   voter_id      int primary key references public.employees(id),
@@ -162,6 +165,8 @@ language plpgsql volatile set search_path = '' as
 $$
 declare
   real_start date;
+  slack_start date;
+  m date := date_trunc('month', p_start_date)::date;
 begin
   if private.normalize_email(p_email) is null then
     return 'invalid';
@@ -175,14 +180,20 @@ begin
   end if;
 
   -- Mois/année d'arrivée identiques. Exception : un contrat au 01/05/2026 est le
-  -- transfert vers Dougs Group, pas l'arrivée réelle (inconnue dans Lucca) : on
-  -- accepte alors tout mois jusqu'à 05/2026 inclus.
-  select e.start_date into real_start from public.employees e where e.id = p_voter_id;
+  -- transfert vers Dougs Group, pas l'arrivée réelle (inconnue dans Lucca) :
+  --   - avec une date Slack (1er message) S : mois entre S - 2 mois et S inclus
+  --     (on arrive avant ou le mois de son premier message) ;
+  --   - sans date Slack : tout mois jusqu'à 05/2026 inclus.
+  select e.start_date, e.slack_start_date into real_start, slack_start
+    from public.employees e where e.id = p_voter_id;
   if real_start is null or p_start_date is null
-     or (real_start = private.transfer_date()
-           and date_trunc('month', p_start_date) > date_trunc('month', real_start))
+     or (real_start = private.transfer_date() and slack_start is not null
+           and (m > date_trunc('month', slack_start)::date
+                or m < (date_trunc('month', slack_start) - interval '2 months')::date))
+     or (real_start = private.transfer_date() and slack_start is null
+           and m > date_trunc('month', real_start)::date)
      or (real_start <> private.transfer_date()
-           and date_trunc('month', real_start) <> date_trunc('month', p_start_date)) then
+           and date_trunc('month', real_start)::date <> m) then
     insert into public.vote_attempts (voter_id, ip, created_at) values (p_voter_id, p_ip, private.now_());
     return 'invalid';
   end if;
