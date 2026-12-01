@@ -38,4 +38,6 @@ export const api = {
     p_email: email, p_start_date: startDate, p_candidate_id: candidateId, p_device_token: deviceToken,
   }),
   results: (email, startDate) => rpc('get_results', { p_email: email, p_start_date: startDate }),
+  // Après la clôture : classement pour tout le monde, sans identification.
+  finalResults: () => rpc('get_final_results'),
 };

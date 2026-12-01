@@ -41,7 +41,7 @@ const isClosed = () => state.closed || serverNow() >= state.deadline;
 // ------------------------------------------------------------------ écrans
 function show(name) {
   if ((name === 'vote' || name === 'confirm') && state.identity?.has_voted) name = 'results';
-  if ((name === 'vote' || name === 'confirm') && isClosed()) name = 'closed';
+  if ((name === 'vote' || name === 'confirm' || name === 'closed') && isClosed()) name = 'results';
   state.screen = name;
   document.querySelectorAll('[data-screen]').forEach((s) => { s.hidden = s.dataset.screen !== name; });
   if (name !== 'results') stopPolling();
@@ -107,8 +107,7 @@ function tick() {
     $('#cta-start').textContent = 'Voir les résultats ➜';
     if (!state.closed) {
       state.closed = true;
-      if (state.screen === 'vote' || state.screen === 'confirm') show('closed');
-      if (state.screen === 'results') refreshResults();
+      if (['vote', 'confirm', 'closed', 'results'].includes(state.screen)) { show('results'); refreshResults(); }
     }
   } else {
     $('#countdown-sub').textContent = h >= 24 ? `${Math.floor(h / 24)} j et des poussières` : 'avant minuit';
@@ -197,7 +196,7 @@ function afterIdentified() {
   const v = state.identity.voter;
   setMsn(`${v?.first_name ?? 'Toi'} · En ligne`);
   if (state.identity.has_voted) { show('results'); refreshResults(); return; }
-  if (isClosed()) { show('closed'); return; }
+  if (isClosed()) { showResults(); return; }
   renderMeCard();
   show('vote');
 }
@@ -263,7 +262,7 @@ $('#confirm-vote').addEventListener('click', async () => {
       refreshResults();
       return;
     }
-    if (res.error === 'closed') { state.closed = true; show('closed'); return; }
+    if (res.error === 'closed') { state.closed = true; showResults(); return; }
     if (res.error === 'invalid') { state.identity.voter_id = null; await saveIdentity(state.identity); }
     $('#vote-error').textContent = ERRORS[res.error] || ERRORS.invalid;
     $('#vote-error').hidden = false;
@@ -296,7 +295,12 @@ async function refreshResults() {
   const egg = document.querySelector('.tamago');
   egg.classList.add('busy');
   try {
-    const res = await api.results(id.email, id.start_date);
+    const asVoter = Boolean(id?.email && id?.start_date && (id.has_voted || id.is_test));
+    let res = asVoter ? await api.results(id.email, id.start_date) : null;
+    // Après la clôture, le classement est public : même sans avoir voté ou sans
+    // identification valide, on affiche le classement final.
+    if ((!res || !res.ok) && isClosed()) res = await api.finalResults();
+    if (!res) { if (state.identity?.voter_id) afterIdentified(); else show('home'); return; }
     if (!res.ok) {
       if (res.error === 'not_voted') { state.identity.has_voted = false; await saveIdentity(state.identity); afterIdentified(); return; }
       $('#refresh-text').textContent = ERRORS[res.error] || ERRORS.invalid;
@@ -383,8 +387,11 @@ function renderResults(res) {
 $('#test-see-results').addEventListener('click', () => { show('results'); refreshResults(); });
 $('#test-back-to-vote').addEventListener('click', () => { candCombo.reset(); show('vote'); });
 
+function showResults() { show('results'); refreshResults(); }
+
 // ------------------------------------------------------------------ Accueil
 $('#cta-start').addEventListener('click', () => {
+  if (isClosed()) { showResults(); return; }
   if (state.identity?.voter_id && state.identity.voter) { afterIdentified(); return; }
   show('identify');
   if (isClosed()) {
@@ -441,6 +448,7 @@ async function boot() {
     show('error');
     return;
   }
+  if (isClosed()) { showResults(); return; }
   show('home');
 }
 

@@ -7,6 +7,11 @@
 \o /dev/null
 begin;
 
+-- Horloge figée au 26/11/2026 12:00 Paris (vote ouvert), quel que soit le jour où
+-- les tests tournent. Annulé par le ROLLBACK final.
+create or replace function private.now_() returns timestamptz
+language sql stable set search_path = '' as $$ select timestamptz '2026-11-26 12:00:00+01' $$;
+
 create function pg_temp.check(cond boolean, label text) returns void language plpgsql as $$
 begin
   if cond is not true then
@@ -225,6 +230,10 @@ end $$;
 select pg_temp.as_ip('10.0.3.1');
 select pg_temp.check((select count(*) from public.search_employees('wayne')) = 1,
   'anon peut appeler search_employees');
+select pg_temp.check((public.get_final_results() ->> 'error') = 'not_closed',
+  'classement public refusé avant la clôture');
+select pg_temp.check(not (public.get_final_results() ? 'podium'),
+  'aucun classement public avant la clôture');
 reset role;
 
 -- ---------------------------------------------------------------- clôture
@@ -238,6 +247,17 @@ select pg_temp.check(not exists (select 1 from public.votes where voter_id = -1)
   'aucun vote enregistré après clôture');
 select pg_temp.check((public.get_results('helene.essai@dougs.fr', '2021-06-01') ->> 'closed')::boolean,
   'résultats marqués finaux après clôture');
+set local role anon;
+select pg_temp.check((public.get_final_results() ->> 'ok')::boolean,
+  'après clôture : classement visible par tous, sans identification');
+select pg_temp.check((public.get_final_results() -> 'podium' -> 0 ->> 'id')::int = (public.get_results('helene.essai@dougs.fr', '2021-06-01') -> 'podium' -> 0 ->> 'id')::int,
+  'après clôture : même podium que pour les votants');
+select pg_temp.check((public.get_final_results() ->> 'total_votes')::int = (public.get_results('helene.essai@dougs.fr', '2021-06-01') ->> 'total_votes')::int,
+  'après clôture : même total de votes');
+select pg_temp.check(position('start_date' in public.get_final_results()::text) = 0
+                     and position('email' in public.get_final_results()::text) = 0,
+  'classement public sans date d''arrivée ni email');
+reset role;
 
 create or replace function private.now_() returns timestamptz
 language sql stable set search_path = '' as $$ select timestamptz '2026-11-26 23:59:59+01' $$;

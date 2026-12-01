@@ -227,6 +227,28 @@ $$
   ) || case when with_avatar then jsonb_build_object('avatar', e.avatar) else '{}'::jsonb end
 $$;
 
+-- Classement (votes des comptes de test exclus) : total, podium avec avatars,
+-- puis les autres candidats sans avatar.
+create or replace function private.ranking() returns jsonb
+language sql stable set search_path = '' as
+$$
+  with counts as (
+    select v.candidate_id, count(*)::int as n from private.counted_votes() v group by v.candidate_id
+  ), ranked as (
+    select e, c.n,
+           rank() over (order by c.n desc) as rnk,
+           row_number() over (order by c.n desc, e.last_name, e.first_name) as pos
+    from counts c join public.employees e on e.id = c.candidate_id
+  )
+  select jsonb_build_object(
+    'total_votes', (select count(*) from private.counted_votes()),
+    'podium', coalesce((select jsonb_agg(private.employee_json(r.e, true) || jsonb_build_object('votes', r.n, 'rank', r.rnk) order by r.pos)
+                        from ranked r where r.pos <= 3), '[]'::jsonb),
+    'others', coalesce((select jsonb_agg(private.employee_json(r.e, false) || jsonb_build_object('votes', r.n, 'rank', r.rnk) order by r.pos)
+                        from ranked r where r.pos > 3), '[]'::jsonb)
+  )
+$$;
+
 -- -----------------------------------------------------------------------------
 -- RPC publiques (security definer, search_path vide, tout est qualifié)
 -- -----------------------------------------------------------------------------
@@ -356,7 +378,6 @@ declare
   ip inet := private.client_ip();
   voter int := private.voter_by_email(p_email);
   err text;
-  ranking jsonb;
 begin
   err := private.check_identity(voter, p_start_date, p_email, ip);
   if err is not null then
@@ -367,31 +388,26 @@ begin
     return jsonb_build_object('ok', false, 'error', 'not_voted');
   end if;
 
-  with counts as (
-    select v.candidate_id, count(*)::int as n from private.counted_votes() v group by v.candidate_id
-  ), ranked as (
-    select e, c.n,
-           rank() over (order by c.n desc) as rnk,
-           row_number() over (order by c.n desc, e.last_name, e.first_name) as pos
-    from counts c join public.employees e on e.id = c.candidate_id
-  )
-  select coalesce(jsonb_agg(
-           private.employee_json(r.e, r.pos <= 3)
-             || jsonb_build_object('votes', r.n, 'rank', r.rnk)
-           order by r.pos), '[]'::jsonb)
-    into ranking
-  from ranked r;
-
   return jsonb_build_object(
     'ok', true,
     'closed', private.now_() >= private.vote_deadline(),
     'server_now', private.now_(),
-    'total_votes', (select count(*) from private.counted_votes()),
-    'my_candidate_id', (select v.candidate_id from public.votes v where v.voter_id = voter),
-    'podium', coalesce((select jsonb_agg(x) from jsonb_array_elements(ranking) with ordinality t(x, i) where i <= 3), '[]'::jsonb),
-    'others', coalesce((select jsonb_agg(x) from jsonb_array_elements(ranking) with ordinality t(x, i) where i > 3), '[]'::jsonb)
-  );
+    'my_candidate_id', (select v.candidate_id from public.votes v where v.voter_id = voter)
+  ) || private.ranking();
 end
+$$;
+
+-- Classement public, sans identification, uniquement une fois le vote clos
+-- (heure serveur). Avant minuit : 'not_closed', rien n'est révélé.
+create or replace function public.get_final_results()
+returns jsonb
+language sql stable security definer set search_path = '' as
+$$
+  select case
+    when private.now_() < private.vote_deadline()
+      then jsonb_build_object('ok', false, 'error', 'not_closed')
+    else jsonb_build_object('ok', true, 'closed', true, 'server_now', private.now_()) || private.ranking()
+  end
 $$;
 
 -- -----------------------------------------------------------------------------
@@ -413,11 +429,13 @@ revoke all on function public.search_employees(text)                        from
 revoke all on function public.identify(text, date)                          from public;
 revoke all on function public.cast_vote(text, date, int, text)              from public;
 revoke all on function public.get_results(text, date)                       from public;
+revoke all on function public.get_final_results()                           from public;
 grant execute on function public.get_status()                               to anon, authenticated;
 grant execute on function public.search_employees(text)                     to anon, authenticated;
 grant execute on function public.identify(text, date)                       to anon, authenticated;
 grant execute on function public.cast_vote(text, date, int, text)           to anon, authenticated;
 grant execute on function public.get_results(text, date)                    to anon, authenticated;
+grant execute on function public.get_final_results()                        to anon, authenticated;
 
 -- Demande à PostgREST de recharger son cache de schéma.
 notify pgrst, 'reload schema';

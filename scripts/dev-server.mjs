@@ -20,6 +20,7 @@ const RPC = {
   identify: { args: [['p_email', 'text'], ['p_start_date', 'date']], set: false },
   cast_vote: { args: [['p_email', 'text'], ['p_start_date', 'date'], ['p_candidate_id', 'int'], ['p_device_token', 'text']], set: false },
   get_results: { args: [['p_email', 'text'], ['p_start_date', 'date']], set: false },
+  get_final_results: { args: [], set: false },
 };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
 
